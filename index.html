@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>هايدرو كنترول | إدارة المواعيد والحسابات</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; }
+    .tab-active { background-color: #0284c7; color: #fff; box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25); }
+    .loader { border: 3px solid #e2e8f0; border-top: 3px solid #0284c7; border-radius: 50%; width: 22px; height: 22px; animation: spin 0.8s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+
+  <!-- شاشة القفل -->
+  <div id="lockScreen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
+      <div class="w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
+      <h2 class="text-xl font-extrabold text-slate-800">هايدرو كنترول</h2>
+      <p class="text-xs text-slate-500 mt-1 mb-4">أدخل رمز الدخول للمتابعة</p>
+      <input type="password" id="pinInput" inputmode="numeric" placeholder="****" class="w-full text-center tracking-widest text-xl font-bold border border-slate-300 rounded-xl px-4 py-2.5 mb-3 focus:outline-none focus:border-sky-500">
+      <button onclick="checkPin()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl transition">دخول النظام</button>
+      <p id="pinError" class="text-xs text-rose-600 mt-2 hidden">رمز الدخول غير صحيح</p>
+    </div>
+  </div>
+
+  <!-- الهيدر -->
+  <header class="bg-gradient-to-l from-sky-800 to-cyan-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold">هايدرو كنترول (Hydro Control)</h1>
+        <p class="text-xs text-sky-100">متابعة المواعيد وحسابات الفنيين السحابية</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <div id="syncIndicator" class="hidden items-center gap-1.5 bg-white/15 px-2.5 py-1 rounded-lg text-xs">
+          <div class="loader !w-4 !h-4 !border-2"></div>
+          <span>مزامنة...</span>
+        </div>
+        <button onclick="fetchAllData()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition">
+          تحديث البيانات
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 mt-5">
+    <!-- التبويبات -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-2 rounded-2xl shadow-sm border border-slate-200 mb-5">
+      <button onclick="switchTab('add')" id="tab-add" class="tab-active py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition">+ إضافة عميل</button>
+      <button onclick="switchTab('pending')" id="tab-pending" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:bg-slate-100 transition">
+        اللي لسه هتتم (<span id="pendingCount">0</span>)
+      </button>
+      <button onclick="switchTab('techs')" id="tab-techs" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:bg-slate-100 transition">حسابات الفنيين</button>
+      <button onclick="switchTab('done')" id="tab-done" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:bg-slate-100 transition">
+        اللي تمت / Excel (<span id="doneCount">0</span>)
+      </button>
+    </div>
+
+    <!-- 1. إضافة عميل -->
+    <section id="sec-add" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <h2 class="text-base font-extrabold text-slate-800 mb-4 border-b pb-2">تسجيل عميل وحجز ميعاد جديد</h2>
+      <form id="addCaseForm" onsubmit="handleAddCase(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">رقم التليفون <span class="text-rose-600">*</span></label>
+          <input type="tel" id="cPhone" required placeholder="010xxxxxxxx" dir="ltr" class="w-full text-right border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">اسم العميل <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="text" id="cName" placeholder="مثال: أ. محمد أحمد" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">العنوان بالتفصيل <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="text" id="cAddress" placeholder="المدينة / المنطقة / الشارع" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">رابط اللوكيشن (Google Maps) <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="url" id="cLocation" placeholder="https://maps.google.com/..." dir="ltr" class="w-full text-right border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">الفني المسؤول</label>
+          <select id="cTech" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none focus:border-sky-500"></select>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">اليوم والتاريخ</label>
+          <div class="flex items-center gap-2">
+            <input type="date" id="cDate" onchange="updateDayLabel()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+            <span id="dayNameBadge" class="shrink-0 bg-sky-50 text-sky-800 border border-sky-200 font-bold text-xs px-3 py-2.5 rounded-xl min-w-[85px] text-center">--</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">الوقت <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="text" id="cTime" placeholder="مثال: 2 ظهراً" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">ملاحظات المشكلة <span class="text-xs text-slate-400">(اختياري)</span></label>
+          <input type="text" id="cNotes" placeholder="تسريب مياه / فحص بالون / صرف..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div class="sm:col-span-2 pt-2">
+          <button type="submit" id="saveBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-extrabold py-3 rounded-xl shadow transition">
+            حفظ الميعاد وإرساله لقاعدة البيانات
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 2. الحالات اللي لسه هتتم -->
+    <section id="sec-pending" class="hidden space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3.5 rounded-2xl border border-slate-200">
+        <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">الحالات القادمة (قيد الانتظار)</h2>
+        <select id="filterPendingTech" onchange="renderPending()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
+          <option value="all">كل الفنيين</option>
+        </select>
+      </div>
+      <div id="pendingList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- 3. حسابات الفنيين -->
+    <section id="sec-techs" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-extrabold text-slate-800 text-base">حسابات الفنيين وتصفير العهدة</h2>
+          <p class="text-xs text-slate-500">المطلوب من الفني = إجمالي ما حصّله من العملاء − مصاريفه/تكلفته</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="newTechName" placeholder="اسم فني جديد..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm">
+          <button onclick="handleAddTech()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-xl">+ إضافة فني</button>
+        </div>
+      </div>
+
+      <div id="techCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200">
+        <h3 class="font-bold text-sm text-slate-700 mb-3">سجل تصفير الحسابات السابقة</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-b">
+                <th class="p-2.5">الفني</th>
+                <th class="p-2.5">المحصّل</th>
+                <th class="p-2.5">التكلفة</th>
+                <th class="p-2.5">الصافي المُسلّم</th>
+                <th class="p-2.5">تاريخ التصفير</th>
+              </tr>
+            </thead>
+            <tbody id="settlementsBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. الحالات اللي تمت وتصدير Excel -->
+    <section id="sec-done" class="hidden space-y-3">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-extrabold text-slate-800 text-base">سجل الحالات المنتهية</h2>
+          <p class="text-xs text-slate-500">محفوظة سحابياً ويمكنك تنزيلها كملف Excel في أي وقت</p>
+        </div>
+        <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition">
+          تصدير ملف Excel (.csv)
+        </button>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+        <table class="w-full text-xs sm:text-sm text-right border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 border-b">
+              <th class="p-3">التاريخ</th>
+              <th class="p-3">العميل</th>
+              <th class="p-3">التليفون</th>
+              <th class="p-3">العنوان</th>
+              <th class="p-3">الفني</th>
+              <th class="p-3">المحصّل</th>
+              <th class="p-3">التكلفة</th>
+              <th class="p-3">الصافي</th>
+            </tr>
+          </thead>
+          <tbody id="doneTableBody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- نافذة إنهاء الحالة (تم) -->
+  <div id="completeModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 w-full max-w-md shadow-xl">
+      <h3 class="text-base font-extrabold text-slate-800 mb-1">إنهاء الحالة وتسجيل الحساب</h3>
+      <p id="modalClientInfo" class="text-xs text-slate-500 mb-4"></p>
+      <input type="hidden" id="modalCaseId">
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">أخدت كام من العميل؟ (جنيه)</label>
+          <input type="number" id="mCollected" min="0" value="0" oninput="calcModalNet()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 font-bold">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">كلّفت الفني كام على الحالة دي؟ (مواصلات / خامات / يومية)</label>
+          <input type="number" id="mCost" min="0" value="0" oninput="calcModalNet()" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 font-bold">
+        </div>
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 flex justify-between items-center">
+          <span class="text-xs font-bold text-sky-900">يبقى عليه ليا كام (صافي الحالة):</span>
+          <span id="mNetPreview" class="text-base font-extrabold text-sky-700">0 ج.م</span>
+        </div>
+      </div>
+      <div class="flex gap-2 mt-5">
+        <button onclick="confirmCompleteCase()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl">تأكيد وحفظ</button>
+        <button onclick="closeCompleteModal()" class="px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== الإعدادات الأساسية ======
+    const API_URL = "https://script.google.com/macros/s/AKfycbxWeZRoqSC_0sdX5bt09WUZvqdqBia16nHiybwzFoKP4WJ2ppgn_cFxxmJzehX5KS9hhA/exec"; // ضع رابط Google Apps Script هنا
+    const APP_PIN = "12345"; // رمز الدخول للموقع (تقدر تغيره لأي رقم)
+
+    let state = { cases: [], techs: ['سامح محمود', 'سيد'], settlements: [] };
+
+    // التحقق من رمز الدخول
+    if (localStorage.getItem('hc_unlocked') === '1') {
+      document.getElementById('lockScreen').classList.add('hidden');
+    }
+    function checkPin() {
+      if (document.getElementById('pinInput').value === APP_PIN) {
+        localStorage.setItem('hc_unlocked', '1');
+        document.getElementById('lockScreen').classList.add('hidden');
+        fetchAllData();
+      } else {
+        document.getElementById('pinError').classList.remove('hidden');
+      }
+    }
+
+    // تهيئة التاريخ واليوم تلقائياً
+    const arabicDays = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    function initDate() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('cDate').value = today;
+      updateDayLabel();
+    }
+    function updateDayLabel() {
+      const val = document.getElementById('cDate').value;
+      if (!val) return;
+      const d = new Date(val + 'T00:00:00');
+      document.getElementById('dayNameBadge').textContent = arabicDays[d.getDay()];
+    }
+
+    // التنقل بين التبويبات
+    function switchTab(tab) {
+      ['add', 'pending', 'techs', 'done'].forEach(t => {
+        document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+        }
+      });
+    }
+
+    function setSyncing(isLoading) {
+      const el = document.getElementById('syncIndicator');
+      el.classList.toggle('hidden', !isLoading);
+      el.classList.toggle('flex', isLoading);
+    }
+
+    // جلب البيانات من السحابة
+    async function fetchAllData() {
+      if (API_URL.includes("PUT_YOUR_SCRIPT")) {
+        alert("تنبيه: لم تقم بوضع رابط Google Apps Script في الكود بعد!");
+        return;
+      }
+      setSyncing(true);
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        state.cases = data.cases || [];
+        state.techs = (data.techs && data.techs.length) ? data.techs : ['سامح محمود', 'سيد'];
+        state.settlements = data.settlements || [];
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        alert("تعذر الاتصال بقاعدة البيانات، تأكد من الإنترنت وصلاحية الرابط.");
+      } finally {
+        setSyncing(false);
+      }
+    }
+
+    async function sendAction(payload) {
+      setSyncing(true);
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        await fetchAllData();
+      } catch (err) {
+        alert("حدث خطأ أثناء الحفظ، حاول مرة أخرى.");
+        setSyncing(false);
+      }
+    }
+
+    // إضافة حالة جديدة
+    async function handleAddCase(e) {
+      e.preventDefault();
+      const phone = document.getElementById('cPhone').value.trim();
+      if (!phone) return;
+      const newCase = {
+        id: Date.now().toString(),
+        phone,
+        name: document.getElementById('cName').value.trim() || 'عميل بدون اسم',
+        address: document.getElementById('cAddress').value.trim(),
+        location: document.getElementById('cLocation').value.trim(),
+        date: document.getElementById('cDate').value,
+        dayName: document.getElementById('dayNameBadge').textContent,
+        time: document.getElementById('cTime').value.trim(),
+        tech: document.getElementById('cTech').value,
+        notes: document.getElementById('cNotes').value.trim(),
+        createdAt: new Date().toLocaleString('ar-EG')
+      };
+      document.getElementById('saveBtn').disabled = true;
+      await sendAction({ action: 'addCase', data: newCase });
+      document.getElementById('saveBtn').disabled = false;
+      document.getElementById('addCaseForm').reset();
+      initDate();
+      switchTab('pending');
+    }
+
+    // تغيير الفني لحالة قائمة
+    async function changeCaseTech(id, newTech) {
+      await sendAction({ action: 'updateCase', id, updates: { tech: newTech } });
+    }
+
+    // إلغاء ميعاد
+    async function cancelCase(id) {
+      if (!confirm("هل أنت متأكد من إلغاء هذا الميعاد؟")) return;
+      await sendAction({ action: 'updateCase', id, updates: { status: 'cancelled' } });
+    }
+
+    // فتح نافذة إنهاء الحالة
+    function openCompleteModal(id) {
+      const c = state.cases.find(x => String(x.id) === String(id));
+      if (!c) return;
+      document.getElementById('modalCaseId').value = id;
+      document.getElementById('modalClientInfo').textContent = `${c.name} (${c.phone}) - الفني: ${c.tech}`;
+      document.getElementById('mCollected').value = '';
+      document.getElementById('mCost').value = '';
+      calcModalNet();
+      const m = document.getElementById('completeModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeCompleteModal() {
+      const m = document.getElementById('completeModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function calcModalNet() {
+      const col = Number(document.getElementById('mCollected').value) || 0;
+      const cost = Number(document.getElementById('mCost').value) || 0;
+      document.getElementById('mNetPreview').textContent = `${col - cost} ج.م`;
+    }
+    async function confirmCompleteCase() {
+      const id = document.getElementById('modalCaseId').value;
+      const collected = Number(document.getElementById('mCollected').value) || 0;
+      const techCost = Number(document.getElementById('mCost').value) || 0;
+      const net = collected - techCost;
+      closeCompleteModal();
+      await sendAction({
+        action: 'updateCase',
+        id,
+        updates: {
+          status: 'done',
+          collected,
+          techCost,
+          net,
+          completedAt: new Date().toLocaleDateString('ar-EG')
+        }
+      });
+    }
+
+    // إضافة فني جديد
+    async function handleAddTech() {
+      const input = document.getElementById('newTechName');
+      const name = input.value.trim();
+      if (!name || state.techs.includes(name)) return;
+      input.value = '';
+      await sendAction({ action: 'addTech', name });
+    }
+
+    // تصفير حساب الفني
+    async function settleTechnician(techName, collected, cost, net) {
+      if (!confirm(`تأكيد تصفير حساب الفني (${techName}) واستلام صافي مبلغ (${net} ج.م)؟`)) return;
+      await sendAction({
+        action: 'settleTech',
+        data: {
+          id: Date.now().toString(),
+          tech: techName,
+          collected,
+          cost,
+          net,
+          date: new Date().toLocaleString('ar-EG')
+        }
+      });
+    }
+
+    // رسم الواجهة
+    function renderAll() {
+      // القوائم المنسدلة للفنيين
+      const cTech = document.getElementById('cTech');
+      const filterTech = document.getElementById('filterPendingTech');
+      const prevFilter = filterTech.value;
+      cTech.innerHTML = state.techs.map(t => `<option value="${t}">${t}</option>`).join('');
+      filterTech.innerHTML = `<option value="all">كل الفنيين</option>` + state.techs.map(t => `<option value="${t}">${t}</option>`).join('');
+      filterTech.value = prevFilter || 'all';
+
+      renderPending();
+      renderTechs();
+      renderDone();
+    }
+
+    function renderPending() {
+      const filter = document.getElementById('filterPendingTech').value;
+      const pending = state.cases.filter(c => c.status === 'pending' && (filter === 'all' || c.tech === filter));
+      document.getElementById('pendingCount').textContent = state.cases.filter(c => c.status === 'pending').length;
+
+      const list = document.getElementById('pendingList');
+      if (!pending.length) {
+        list.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-400 border border-slate-200">لا توجد حالات قيد الانتظار حالياً</div>`;
+        return;
+      }
+
+      list.innerHTML = pending.map(c => {
+        const cleanPhone = String(c.phone).replace(/^0/, '20');
+        const techOptions = state.techs.map(t => `<option value="${t}" ${t === c.tech ? 'selected' : ''}>${t}</option>`).join('');
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <div>
+                  <h3 class="font-extrabold text-slate-800 text-base">${c.name}</h3>
+                  <div class="flex items-center gap-2 mt-1">
+                    <a href="tel:${c.phone}" class="text-xs font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-lg" dir="ltr">${c.phone}</a>
+                    <a href="https://wa.me/${cleanPhone}" target="_blank" class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">واتساب</a>
+                    ${c.location ? `<a href="${c.location}" target="_blank" class="text-xs font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg">اللوكيشن</a>` : ''}
+                  </div>
+                </div>
+                <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg text-center">
+                  ${c.dayName || ''}<br><span dir="ltr">${c.date || ''}</span>
+                </span>
+              </div>
+              ${c.address ? `<p class="text-xs text-slate-600 mt-1">📍 ${c.address}</p>` : ''}
+              ${c.time ? `<p class="text-xs text-slate-600 mt-1">⏰ الميعاد: ${c.time}</p>` : ''}
+              ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mt-2">📝 ${c.notes}</p>` : ''}
+            </div>
+
+            <div class="border-t pt-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-500">الفني المسؤول:</span>
+                <select onchange="changeCaseTech('${c.id}', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-slate-50">
+                  ${techOptions}
+                </select>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="openCompleteModal('${c.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 rounded-xl transition">✓ تم (إنهاء وحساب)</button>
+                <button onclick="cancelCase('${c.id}')" class="px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-2 rounded-xl transition">إلغاء الميعاد</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTechs() {
+      const doneCases = state.cases.filter(c => c.status === 'done');
+      const container = document.getElementById('techCards');
+
+      container.innerHTML = state.techs.map(tech => {
+        const techDone = doneCases.filter(c => c.tech === tech);
+        const techSettled = state.settlements.filter(s => s.tech === tech);
+
+        const totalCol = techDone.reduce((s, c) => s + Number(c.collected || 0), 0);
+        const totalCost = techDone.reduce((s, c) => s + Number(c.techCost || 0), 0);
+        const totalNet = techDone.reduce((s, c) => s + Number(c.net || 0), 0);
+
+        const settledCol = techSettled.reduce((s, x) => s + Number(x.collected || 0), 0);
+        const settledCost = techSettled.reduce((s, x) => s + Number(x.cost || 0), 0);
+        const settledNet = techSettled.reduce((s, x) => s + Number(x.net || 0), 0);
+
+        const curCol = totalCol - settledCol;
+        const curCost = totalCost - settledCost;
+        const curNet = totalNet - settledNet;
+
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between border-b pb-2.5 mb-3">
+              <h3 class="font-extrabold text-base text-slate-800">${tech}</h3>
+              <span class="text-xs bg-sky-50 text-sky-700 font-bold px-2.5 py-1 rounded-lg">${techDone.length} حالة منتهية</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center mb-4">
+              <div class="bg-slate-50 p-2.5 rounded-xl">
+                <div class="text-[11px] text-slate-500">المحصّل الحالي</div>
+                <div class="font-extrabold text-sm text-slate-800 mt-0.5">${curCol} ج.م</div>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl">
+                <div class="text-[11px] text-slate-500">تكلفة الفني</div>
+                <div class="font-extrabold text-sm text-amber-600 mt-0.5">${curCost} ج.م</div>
+              </div>
+              <div class="bg-sky-50 border border-sky-200 p-2.5 rounded-xl">
+                <div class="text-[11px] text-sky-800 font-bold">عليه ليا</div>
+                <div class="font-extrabold text-sm text-sky-700 mt-0.5">${curNet} ج.م</div>
+              </div>
+            </div>
+            <button onclick="settleTechnician('${tech}', ${curCol}, ${curCost}, ${curNet})" ${curCol === 0 && curCost === 0 ? 'disabled' : ''} class="w-full bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs py-2.5 rounded-xl transition">
+              تصفير حساب ${tech}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const sBody = document.getElementById('settlementsBody');
+      sBody.innerHTML = state.settlements.slice().reverse().map(s => `
+        <tr>
+          <td class="p-2.5 font-bold">${s.tech}</td>
+          <td class="p-2.5">${s.collected} ج.م</td>
+          <td class="p-2.5">${s.cost} ج.م</td>
+          <td class="p-2.5 font-bold text-emerald-700">${s.net} ج.م</td>
+          <td class="p-2.5 text-slate-500" dir="ltr">${s.date}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-400">لا توجد عمليات تصفير سابقة</td></tr>`;
+    }
+
+    function renderDone() {
+      const done = state.cases.filter(c => c.status === 'done');
+      document.getElementById('doneCount').textContent = done.length;
+      const tbody = document.getElementById('doneTableBody');
+      tbody.innerHTML = done.slice().reverse().map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 text-xs" dir="ltr">${c.date || ''}</td>
+          <td class="p-3 font-bold">${c.name}</td>
+          <td class="p-3" dir="ltr">${c.phone}</td>
+          <td class="p-3 text-xs text-slate-600">${c.address || '-'}</td>
+          <td class="p-3 font-bold text-sky-700">${c.tech}</td>
+          <td class="p-3 font-bold">${c.collected}</td>
+          <td class="p-3 text-amber-700">${c.techCost}</td>
+          <td class="p-3 font-extrabold text-emerald-700">${c.net}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="8" class="p-6 text-center text-slate-400">لا توجد حالات منتهية بعد</td></tr>`;
+    }
+
+    // تصدير Excel
+    function exportToExcel() {
+      const done = state.cases.filter(c => c.status === 'done');
+      if (!done.length) return alert("لا توجد حالات منتهية لتصديرها");
+      const headers = ['التاريخ', 'اليوم', 'اسم العميل', 'رقم التليفون', 'العنوان', 'اللوكيشن', 'الفني', 'المبلغ المحصل', 'تكلفة الفني', 'الصافي للشركة', 'ملاحظات'];
+      const rows = done.map(c => [
+        c.date, c.dayName, c.name, `="${c.phone}"`, c.address, c.location, c.tech, c.collected, c.techCost, c.net, c.notes
+      ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+
+      const csvContent = "\uFEFF" + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `حالات_هايدرو_كنترول_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+    }
+
+    initDate();
+    if (localStorage.getItem('hc_unlocked') === '1') fetchAllData();
+  </script>
+</body>
+</html>
