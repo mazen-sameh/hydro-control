@@ -109,7 +109,7 @@
     <!-- 2. الحالات اللي لسه هتتم -->
     <section id="sec-pending" class="hidden space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3.5 rounded-2xl border border-slate-200">
-        <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">الحالات القادمة (قيد الانتظار)</h2>
+        <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">الحالات القادمة (مرتبة حسب الميعاد الأقرب)</h2>
         <select id="filterPendingTech" onchange="renderPending()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold bg-white">
           <option value="all">كل الفنيين</option>
         </select>
@@ -407,7 +407,6 @@
 
     // رسم الواجهة
     function renderAll() {
-      // القوائم المنسدلة للفنيين
       const cTech = document.getElementById('cTech');
       const filterTech = document.getElementById('filterPendingTech');
       const prevFilter = filterTech.value;
@@ -420,10 +419,29 @@
       renderDone();
     }
 
+    function formatCleanDate(rawDate) {
+      if (!rawDate) return '';
+      const str = String(rawDate).trim();
+      if (str.includes('T')) return str.split('T')[0];
+      return str;
+    }
+
     function renderPending() {
       const filter = document.getElementById('filterPendingTech').value;
-      const pending = state.cases.filter(c => c.status === 'pending' && (filter === 'all' || c.tech === filter));
-      document.getElementById('pendingCount').textContent = state.cases.filter(c => c.status === 'pending').length;
+      const allPending = state.cases.filter(c => c.status === 'pending');
+      document.getElementById('pendingCount').textContent = allPending.length;
+
+      // ترتيب الحالات اللي لسه هتتم من الميعاد الأقرب للأبعد
+      const pending = allPending
+        .filter(c => filter === 'all' || c.tech === filter)
+        .sort((a, b) => {
+          const da = formatCleanDate(a.date);
+          const db = formatCleanDate(b.date);
+          if (!da && !db) return 0;
+          if (!da) return 1;
+          if (!db) return -1;
+          return da.localeCompare(db);
+        });
 
       const list = document.getElementById('pendingList');
       if (!pending.length) {
@@ -433,38 +451,39 @@
 
       list.innerHTML = pending.map(c => {
         const cleanPhone = String(c.phone).replace(/^0/, '20');
+        const cleanDate = formatCleanDate(c.date);
         const techOptions = state.techs.map(t => `<option value="${t}" ${t === c.tech ? 'selected' : ''}>${t}</option>`).join('');
         return `
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between gap-3">
-            <div>
-              <div class="flex items-start justify-between gap-2 mb-2">
-                <div>
-                  <h3 class="font-extrabold text-slate-800 text-base">${c.name}</h3>
-                  <div class="flex items-center gap-2 mt-1">
-                    <a href="tel:${c.phone}" class="text-xs font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-lg" dir="ltr">${c.phone}</a>
-                    <a href="https://wa.me/${cleanPhone}" target="_blank" class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">واتساب</a>
-                    ${c.location ? `<a href="${c.location}" target="_blank" class="text-xs font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg">اللوكيشن</a>` : ''}
-                  </div>
-                </div>
-                <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg text-center">
-                  ${c.dayName || ''}<br><span dir="ltr">${c.date || ''}</span>
-                </span>
-              </div>
-              ${c.address ? `<p class="text-xs text-slate-600 mt-1">📍 ${c.address}</p>` : ''}
-              ${c.time ? `<p class="text-xs text-slate-600 mt-1">⏰ الميعاد: ${c.time}</p>` : ''}
-              ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mt-2">📝 ${c.notes}</p>` : ''}
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
+            <!-- تاريخ الزيارة ظاهر أعلى كل حالة -->
+            <div class="bg-sky-50 border-b border-sky-100 px-4 py-2 flex items-center justify-between text-xs font-extrabold text-sky-900">
+              <span>📅 تاريخ الزيارة: ${c.dayName || ''} <span dir="ltr">${cleanDate || 'غير محدد'}</span></span>
+              ${c.time ? `<span class="bg-white text-sky-700 px-2 py-0.5 rounded-md border border-sky-200">⏰ ${c.time}</span>` : ''}
             </div>
 
-            <div class="border-t pt-3 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-slate-500">الفني المسؤول:</span>
-                <select onchange="changeCaseTech('${c.id}', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-slate-50">
-                  ${techOptions}
-                </select>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <h3 class="font-extrabold text-slate-800 text-base">${c.name}</h3>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <a href="tel:${c.phone}" class="text-xs font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-lg" dir="ltr">${c.phone}</a>
+                  <a href="https://wa.me/${cleanPhone}" target="_blank" class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">واتساب</a>
+                  ${c.location ? `<a href="${c.location}" target="_blank" class="text-xs font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg">اللوكيشن</a>` : ''}
+                </div>
+                ${c.address ? `<p class="text-xs text-slate-600 mt-2">📍 ${c.address}</p>` : ''}
+                ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mt-2">📝 ${c.notes}</p>` : ''}
               </div>
-              <div class="flex gap-2">
-                <button onclick="openCompleteModal('${c.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 rounded-xl transition">✓ تم (إنهاء وحساب)</button>
-                <button onclick="cancelCase('${c.id}')" class="px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-2 rounded-xl transition">إلغاء الميعاد</button>
+
+              <div class="border-t pt-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-500">الفني المسؤول:</span>
+                  <select onchange="changeCaseTech('${c.id}', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-slate-50">
+                    ${techOptions}
+                  </select>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="openCompleteModal('${c.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 rounded-xl transition">✓ تم (إنهاء وحساب)</button>
+                  <button onclick="cancelCase('${c.id}')" class="px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-2 rounded-xl transition">إلغاء الميعاد</button>
+                </div>
               </div>
             </div>
           </div>
@@ -537,7 +556,7 @@
       const tbody = document.getElementById('doneTableBody');
       tbody.innerHTML = done.slice().reverse().map(c => `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 text-xs" dir="ltr">${c.date || ''}</td>
+          <td class="p-3 text-xs" dir="ltr">${formatCleanDate(c.date) || ''}</td>
           <td class="p-3 font-bold">${c.name}</td>
           <td class="p-3" dir="ltr">${c.phone}</td>
           <td class="p-3 text-xs text-slate-600">${c.address || '-'}</td>
@@ -555,7 +574,7 @@
       if (!done.length) return alert("لا توجد حالات منتهية لتصديرها");
       const headers = ['التاريخ', 'اليوم', 'اسم العميل', 'رقم التليفون', 'العنوان', 'اللوكيشن', 'الفني', 'المبلغ المحصل', 'تكلفة الفني', 'الصافي للشركة', 'ملاحظات'];
       const rows = done.map(c => [
-        c.date, c.dayName, c.name, `="${c.phone}"`, c.address, c.location, c.tech, c.collected, c.techCost, c.net, c.notes
+        formatCleanDate(c.date), c.dayName, c.name, `="${c.phone}"`, c.address, c.location, c.tech, c.collected, c.techCost, c.net, c.notes
       ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
 
       const csvContent = "\uFEFF" + [headers.join(','), ...rows].join('\n');
