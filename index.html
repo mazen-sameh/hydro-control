@@ -54,7 +54,7 @@
 
         <div>
           <label class="block text-sm font-bold text-slate-700 mb-1.5">اختر الميعاد المتاح حسب الأسبقية <span class="text-rose-600">*</span></label>
-          <div id="clSlotsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          <div id="clSlotsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
           <p id="clSlotsStatus" class="text-[11px] text-slate-500 mt-1.5">جاري تحميل المواعيد المتاحة لليوم المختار...</p>
         </div>
 
@@ -164,7 +164,7 @@
           </div>
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">الوقت <span class="text-xs text-slate-400">(اختياري)</span></label>
-            <input type="text" id="cTime" placeholder="مثال: 10:00 ص أو بعد العصر" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+            <input type="text" id="cTime" placeholder="مثال: 10:00 ص أو 01:00 م" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
           </div>
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">ملاحظات المشكلة <span class="text-xs text-slate-400">(اختياري)</span></label>
@@ -382,16 +382,15 @@
 
     const DAILY_SLOTS = [
       "10:00 ص",
-      "12:00 م",
-      "02:00 م",
-      "04:00 م",
-      "06:00 م"
+      "01:00 م",
+      "04:00 م"
     ];
+    const MAX_PER_SLOT = 2;
 
     const isClientMode = new URLSearchParams(window.location.search).get('mode') === 'client';
     let state = { cases: [], techs: ['سامح محمود', 'سيد'], settlements: [], incomeLogs: [] };
     let openDaysMap = {};
-    let currentDayBookedSlots = [];
+    let currentDayFullSlots = [];
     let selectedClientSlot = "";
 
     if (isClientMode) {
@@ -561,26 +560,26 @@
     function renderClientSlots() {
       const grid = document.getElementById('clSlotsGrid');
       const statusEl = document.getElementById('clSlotsStatus');
-      const bookedSet = new Set(currentDayBookedSlots.map(s => String(s).trim()));
+      const fullSet = new Set(currentDayFullSlots.map(s => String(s).trim()));
 
-      const firstAvailable = DAILY_SLOTS.find(s => !bookedSet.has(s)) || "";
-      if (!selectedClientSlot || bookedSet.has(selectedClientSlot)) {
+      const firstAvailable = DAILY_SLOTS.find(s => !fullSet.has(s)) || "";
+      if (!selectedClientSlot || fullSet.has(selectedClientSlot)) {
         selectedClientSlot = firstAvailable;
       }
 
       if (!firstAvailable) {
         statusEl.textContent = "لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار يوم آخر.";
       } else {
-        statusEl.textContent = "المواعيد المتاحة فقط قابلة للاختيار؛ المواعيد المحجوزة لا يمكن اختيارها.";
+        statusEl.textContent = "المواعيد المتاحة فقط قابلة للاختيار حسب الأسبقية.";
       }
 
       grid.innerHTML = DAILY_SLOTS.map(slot => {
-        const isBooked = bookedSet.has(slot);
-        const isSelected = !isBooked && selectedClientSlot === slot;
-        if (isBooked) {
+        const isFull = fullSet.has(slot);
+        const isSelected = !isFull && selectedClientSlot === slot;
+        if (isFull) {
           return `
             <button type="button" disabled class="border border-slate-200 bg-slate-100 text-slate-400 line-through rounded-xl py-2.5 px-2 text-xs font-bold cursor-not-allowed">
-              ${slot} (محجوز)
+              ${slot} (مكتمل)
             </button>
           `;
         }
@@ -593,7 +592,7 @@
     }
 
     function selectClientSlot(slot) {
-      if (currentDayBookedSlots.includes(slot)) return;
+      if (currentDayFullSlots.includes(slot)) return;
       selectedClientSlot = slot;
       document.getElementById('clDateWarning').classList.add('hidden');
       renderClientSlots();
@@ -606,7 +605,7 @@
       warnBox.classList.add('hidden');
 
       if (!dateVal || API_URL.includes("PUT_YOUR_SCRIPT")) {
-        currentDayBookedSlots = [];
+        currentDayFullSlots = [];
         renderClientSlots();
         return;
       }
@@ -615,9 +614,9 @@
       try {
         const res = await fetch(`${API_URL}?action=getDaySlots&date=${encodeURIComponent(dateVal)}`);
         const data = await res.json();
-        currentDayBookedSlots = Array.isArray(data.bookedSlots) ? data.bookedSlots : [];
+        currentDayFullSlots = Array.isArray(data.fullSlots) ? data.fullSlots : [];
       } catch (err) {
-        currentDayBookedSlots = [];
+        currentDayFullSlots = [];
       }
       renderClientSlots();
     }
@@ -633,7 +632,7 @@
       const dateVal = formatCleanDate(document.getElementById('clDate').value) || getLocalTodayISO();
       const dayName = getArabicDayFromDate(dateVal);
 
-      if (!selectedClientSlot || currentDayBookedSlots.includes(selectedClientSlot)) {
+      if (!selectedClientSlot || currentDayFullSlots.includes(selectedClientSlot)) {
         document.getElementById('clDateWarning').classList.remove('hidden');
         return;
       }
@@ -662,7 +661,7 @@
       btn.textContent = "إرسال الطلب";
 
       if (result && result.status === 'slot_taken') {
-        currentDayBookedSlots = Array.isArray(result.bookedSlots) ? result.bookedSlots : currentDayBookedSlots.concat(selectedClientSlot);
+        currentDayFullSlots = Array.isArray(result.fullSlots) ? result.fullSlots : currentDayFullSlots.concat(selectedClientSlot);
         selectedClientSlot = "";
         renderClientSlots();
         document.getElementById('clDateWarning').classList.remove('hidden');
