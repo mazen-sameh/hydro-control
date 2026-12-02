@@ -46,19 +46,20 @@
           <label class="block text-sm font-bold text-slate-700 mb-1">رابط اللوكيشن <span class="text-xs text-slate-400">(اختياري)</span></label>
           <input type="text" id="clLocation" placeholder="https://maps.google.com/..." dir="ltr" class="w-full text-right border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1">التاريخ المناسب <span class="text-xs text-slate-400">(اختياري)</span></label>
-            <input type="date" id="clDate" onchange="checkClientDateAvailability()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-500">
-          </div>
-          <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1">الوقت المناسب <span class="text-xs text-slate-400">(اختياري)</span></label>
-            <input type="text" id="clTime" placeholder="مثال: بعد العصر" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
-          </div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">التاريخ المناسب <span class="text-rose-600">*</span></label>
+          <input type="date" id="clDate" required onchange="loadClientDaySlots()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1.5">اختر الميعاد المتاح حسب الأسبقية <span class="text-rose-600">*</span></label>
+          <div id="clSlotsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          <p id="clSlotsStatus" class="text-[11px] text-slate-500 mt-1.5">جاري تحميل المواعيد المتاحة لليوم المختار...</p>
         </div>
 
         <div id="clDateWarning" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-xs sm:text-sm font-bold">
-          هذا اليوم غير متاح للحجز حالياً، يرجى اختيار يوم آخر.
+          هذا الميعاد غير متاح حالياً، يرجى اختيار ميعاد آخر متاح أو يوم آخر.
         </div>
 
         <div>
@@ -163,7 +164,7 @@
           </div>
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">الوقت <span class="text-xs text-slate-400">(اختياري)</span></label>
-            <input type="text" id="cTime" placeholder="مثال: 2 ظهراً" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
+            <input type="text" id="cTime" placeholder="مثال: 10:00 ص أو بعد العصر" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500">
           </div>
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">ملاحظات المشكلة <span class="text-xs text-slate-400">(اختياري)</span></label>
@@ -177,7 +178,7 @@
         </form>
       </section>
 
-      <!-- 2. الحالات اللي لسه هتتم (مجمعة بالأيام + عداد + بحث) -->
+      <!-- 2. الحالات اللي لسه هتتم -->
       <section id="sec-pending" class="hidden space-y-3">
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -208,7 +209,6 @@
           </div>
         </div>
 
-        <!-- إضافة إجمالي دخل فني بتاريخ -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200">
           <h3 class="font-extrabold text-sm text-slate-800 mb-3">إضافة إجمالي دخل فني بالتاريخ</h3>
           <form onsubmit="handleAddTechIncome(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -221,7 +221,6 @@
 
         <div id="techCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
 
-        <!-- سجل المبالغ الداخلة بالتاريخ -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200">
           <h3 class="font-bold text-sm text-slate-700 mb-3">سجل إجمالي الفلوس الداخلة لكل فني بالتاريخ</h3>
           <div class="overflow-x-auto">
@@ -381,16 +380,25 @@
       "سيد": "01141949849"
     };
 
+    const DAILY_SLOTS = [
+      "10:00 ص",
+      "12:00 م",
+      "02:00 م",
+      "04:00 م",
+      "06:00 م"
+    ];
+
     const isClientMode = new URLSearchParams(window.location.search).get('mode') === 'client';
     let state = { cases: [], techs: ['سامح محمود', 'سيد'], settlements: [], incomeLogs: [] };
     let openDaysMap = {};
-    let isSelectedClientDateAvailable = true;
+    let currentDayBookedSlots = [];
+    let selectedClientSlot = "";
 
     if (isClientMode) {
       document.getElementById('adminPortal').classList.add('hidden');
       document.getElementById('clientPortal').classList.remove('hidden');
       document.getElementById('clDate').value = getLocalTodayISO();
-      checkClientDateAvailability();
+      loadClientDaySlots();
     } else {
       if (localStorage.getItem('hc_unlocked') === '1') {
         document.getElementById('lockScreen').classList.add('hidden');
@@ -537,7 +545,7 @@
           body: JSON.stringify(payload)
         });
         const data = await res.json();
-        if (data && data.status === 'full') {
+        if (data && (data.status === 'slot_taken' || data.status === 'slot_required')) {
           return data;
         }
         if (!payload.skipRefresh) await fetchAllData();
@@ -550,25 +558,68 @@
       }
     }
 
-    async function checkClientDateAvailability() {
+    function renderClientSlots() {
+      const grid = document.getElementById('clSlotsGrid');
+      const statusEl = document.getElementById('clSlotsStatus');
+      const bookedSet = new Set(currentDayBookedSlots.map(s => String(s).trim()));
+
+      const firstAvailable = DAILY_SLOTS.find(s => !bookedSet.has(s)) || "";
+      if (!selectedClientSlot || bookedSet.has(selectedClientSlot)) {
+        selectedClientSlot = firstAvailable;
+      }
+
+      if (!firstAvailable) {
+        statusEl.textContent = "لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار يوم آخر.";
+      } else {
+        statusEl.textContent = "المواعيد المتاحة فقط قابلة للاختيار؛ المواعيد المحجوزة لا يمكن اختيارها.";
+      }
+
+      grid.innerHTML = DAILY_SLOTS.map(slot => {
+        const isBooked = bookedSet.has(slot);
+        const isSelected = !isBooked && selectedClientSlot === slot;
+        if (isBooked) {
+          return `
+            <button type="button" disabled class="border border-slate-200 bg-slate-100 text-slate-400 line-through rounded-xl py-2.5 px-2 text-xs font-bold cursor-not-allowed">
+              ${slot} (محجوز)
+            </button>
+          `;
+        }
+        return `
+          <button type="button" onclick="selectClientSlot('${slot}')" class="border rounded-xl py-2.5 px-2 text-xs font-extrabold transition ${isSelected ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-sky-50/60 hover:bg-sky-100 text-sky-900 border-sky-200'}">
+            ${slot}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectClientSlot(slot) {
+      if (currentDayBookedSlots.includes(slot)) return;
+      selectedClientSlot = slot;
+      document.getElementById('clDateWarning').classList.add('hidden');
+      renderClientSlots();
+    }
+
+    async function loadClientDaySlots() {
       const warnBox = document.getElementById('clDateWarning');
+      const statusEl = document.getElementById('clSlotsStatus');
       const dateVal = formatCleanDate(document.getElementById('clDate').value);
+      warnBox.classList.add('hidden');
+
       if (!dateVal || API_URL.includes("PUT_YOUR_SCRIPT")) {
-        isSelectedClientDateAvailable = true;
-        warnBox.classList.add('hidden');
-        return true;
+        currentDayBookedSlots = [];
+        renderClientSlots();
+        return;
       }
+
+      statusEl.textContent = "جاري تحديث المواعيد المتاحة...";
       try {
-        const res = await fetch(`${API_URL}?action=checkAvailability&date=${encodeURIComponent(dateVal)}`);
+        const res = await fetch(`${API_URL}?action=getDaySlots&date=${encodeURIComponent(dateVal)}`);
         const data = await res.json();
-        isSelectedClientDateAvailable = data.available !== false;
-        warnBox.classList.toggle('hidden', isSelectedClientDateAvailable);
-        return isSelectedClientDateAvailable;
+        currentDayBookedSlots = Array.isArray(data.bookedSlots) ? data.bookedSlots : [];
       } catch (err) {
-        isSelectedClientDateAvailable = true;
-        warnBox.classList.add('hidden');
-        return true;
+        currentDayBookedSlots = [];
       }
+      renderClientSlots();
     }
 
     async function handleClientSubmit(e) {
@@ -582,16 +633,14 @@
       const dateVal = formatCleanDate(document.getElementById('clDate').value) || getLocalTodayISO();
       const dayName = getArabicDayFromDate(dateVal);
 
-      const btn = document.getElementById('clSubmitBtn');
-      btn.disabled = true;
-      btn.textContent = "جاري التحقق والإرسال...";
-
-      const availableNow = await checkClientDateAvailability();
-      if (!availableNow) {
-        btn.disabled = false;
-        btn.textContent = "إرسال الطلب";
+      if (!selectedClientSlot || currentDayBookedSlots.includes(selectedClientSlot)) {
+        document.getElementById('clDateWarning').classList.remove('hidden');
         return;
       }
+
+      const btn = document.getElementById('clSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = "جاري تأكيد الحجز...";
 
       const newCase = {
         id: Date.now().toString(),
@@ -601,7 +650,7 @@
         location: document.getElementById('clLocation').value.trim(),
         date: dateVal,
         dayName,
-        time: document.getElementById('clTime').value.trim(),
+        time: selectedClientSlot,
         tech: 'سامح محمود',
         notes: document.getElementById('clNotes').value.trim(),
         fromClientForm: true,
@@ -612,17 +661,20 @@
       btn.disabled = false;
       btn.textContent = "إرسال الطلب";
 
-      if (result && result.status === 'full') {
-        isSelectedClientDateAvailable = false;
+      if (result && result.status === 'slot_taken') {
+        currentDayBookedSlots = Array.isArray(result.bookedSlots) ? result.bookedSlots : currentDayBookedSlots.concat(selectedClientSlot);
+        selectedClientSlot = "";
+        renderClientSlots();
         document.getElementById('clDateWarning').classList.remove('hidden');
         return;
       }
 
       document.getElementById('clientForm').reset();
-      document.getElementById('clDate').value = getLocalTodayISO();
+      document.getElementById('clDate').value = dateVal;
       document.getElementById('clDateWarning').classList.add('hidden');
       document.getElementById('clSuccessBox').classList.remove('hidden');
-      checkClientDateAvailability();
+      selectedClientSlot = "";
+      await loadClientDaySlots();
     }
 
     async function handleAddCase(e) {
@@ -913,7 +965,6 @@
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
-          <!-- تاريخ الزيارة ظاهر أعلى كل حالة -->
           <div class="bg-sky-50 border-b border-sky-100 px-4 py-2 flex items-center justify-between text-xs font-extrabold text-sky-900">
             <span>📅 تاريخ الزيارة: ${dayText} <span dir="ltr">${cleanDate || 'غير محدد'}</span></span>
             ${c.time ? `<span class="bg-white text-sky-700 px-2 py-0.5 rounded-md border border-sky-200">⏰ ${c.time}</span>` : ''}
@@ -934,7 +985,6 @@
               ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mt-2">📝 ${c.notes}</p>` : ''}
             </div>
 
-            <!-- إرسال البيانات للفني (سامح / سيد) -->
             <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-2">
               <div class="text-[11px] font-bold text-slate-600">إرسال بيانات الحالة واللينك للفني:</div>
               <div class="flex flex-wrap gap-1.5">
