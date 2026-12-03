@@ -469,6 +469,7 @@ function copyClientFormLink() {
     }
 
     function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];});}
+function csvSafe(v){v=String(v==null?'':v);return /^[=+\-@\t\r]/.test(v)?"'"+v:v;}
 function js(s){return esc(JSON.stringify(String(s==null?'':s)));}
 async function apiCall(action,data){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'api',token:TOKEN,action,data:data||{}})});return r.json();}
 function applyData(d){
@@ -1016,7 +1017,7 @@ async function handleAddCase(e) {
       if (!done.length) return alert("لا توجد حالات منتهية لتصديرها");
       const headers = ['التاريخ', 'اليوم', 'اسم العميل', 'رقم التليفون', 'العنوان', 'اللوكيشن', 'الفني', 'المبلغ المحصل', 'تكلفة الفني', 'الصافي للشركة', 'ملاحظات'];
       const rows = done.map(c => [
-        formatCleanDate(c.date), c.dayName || getArabicDayFromDate(c.date), c.name, `="${normalizePhone(c.phone)}"`, c.address, c.location, c.tech, c.collected, c.techCost, c.net, c.notes
+        formatCleanDate(c.date), c.dayName || getArabicDayFromDate(c.date), csvSafe(c.name), `="${normalizePhone(c.phone)}"`, csvSafe(c.address), csvSafe(c.location), csvSafe(c.tech), c.collected, c.techCost, c.net, csvSafe(c.notes)
       ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
 
       const csvContent = "\uFEFF" + [headers.join(','), ...rows].join('\n');
