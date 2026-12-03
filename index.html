@@ -18,7 +18,6 @@
 </head>
 <body class="text-slate-800 pb-16">
 
-  <!-- شاشة تسجيل دخول الأدمن -->
   <div id="adminLoginScreen" class="fixed inset-0 bg-[#071936]/95 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
       <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('aLoginFallback').classList.remove('hidden');" class="w-20 h-20 object-contain mx-auto mb-2 rounded-xl">
@@ -34,7 +33,6 @@
     </div>
   </div>
 
-  <!-- لوحة الإدارة -->
   <div id="adminApp" class="hidden">
     <header class="bg-[#071936] text-white shadow-md sticky top-0 z-30">
       <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -65,7 +63,6 @@
         </button>
       </div>
 
-      <!-- 1. إضافة عميل -->
       <section id="sec-add" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
         <h2 class="text-base font-extrabold text-slate-800 mb-4 border-b pb-2">تسجيل عميل وحجز ميعاد جديد</h2>
         <form id="addCaseForm" onsubmit="handleAddCase(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -110,7 +107,6 @@
         </form>
       </section>
 
-      <!-- 2. الحالات القادمة -->
       <section id="sec-pending" class="hidden space-y-3">
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">الحالات القادمة حسب الأيام</h2>
@@ -121,7 +117,6 @@
         <div id="pendingList" class="space-y-3"></div>
       </section>
 
-      <!-- 3. حسابات الفنيين -->
       <section id="sec-techs" class="hidden space-y-4">
         <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -177,7 +172,6 @@
         </div>
       </section>
 
-      <!-- 4. الحالات المنتهية -->
       <section id="sec-done" class="hidden space-y-3">
         <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <h2 class="font-extrabold text-slate-800 text-base">سجل الحالات المنتهية</h2>
@@ -203,7 +197,6 @@
       </section>
     </main>
 
-    <!-- نافذة تعديل -->
     <div id="editModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
       <div class="bg-white rounded-2xl p-5 w-full max-w-lg shadow-xl">
         <h3 class="text-base font-extrabold text-slate-800 mb-3 border-b pb-2">تعديل الحالة</h3>
@@ -225,7 +218,6 @@
       </div>
     </div>
 
-    <!-- نافذة إنهاء الحالة -->
     <div id="completeModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
       <div class="bg-white rounded-2xl p-5 w-full max-w-md shadow-xl">
         <h3 class="text-base font-extrabold text-slate-800 mb-1">إنهاء الحالة وتسجيل الحساب</h3>
@@ -251,7 +243,7 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec";
-    const ADMIN_TOKEN_KEY = "M@zen2010";
+    const ADMIN_TOKEN_KEY = "hc_admin_session_token";
 
     let state = { cases: [], techs: ['سامح محمود', 'سيد'], settlements: [], incomeLogs: [] };
 
