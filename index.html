@@ -62,6 +62,10 @@
           هذا الميعاد غير متاح حالياً، يرجى اختيار ميعاد آخر متاح أو يوم آخر.
         </div>
 
+        <div id="clDuplicateWarning" class="hidden bg-rose-50 border border-rose-300 text-rose-800 rounded-2xl p-3.5 text-xs sm:text-sm font-bold">
+          تم تسجيل طلب مسبق بهذا الرقم في هذا اليوم.
+        </div>
+
         <div>
           <label class="block text-sm font-bold text-slate-700 mb-1">ملاحظات أو وصف المشكلة <span class="text-xs text-slate-400">(اختياري)</span></label>
           <textarea id="clNotes" rows="2" placeholder="اكتب تفاصيل المشكلة إن وجدت..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-sky-500"></textarea>
@@ -373,7 +377,8 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec";
-    const APP_PIN = "1234";
+    const APP_PIN = "12345";
+    const ADMIN_KEY = "M@zen2010";
 
     const TECH_CONTACTS = {
       "سامح محمود": "01094195089",
@@ -399,14 +404,14 @@
       document.getElementById('clDate').value = getLocalTodayISO();
       loadClientDaySlots();
     } else {
-      if (localStorage.getItem('hc_unlocked') === '1') {
+      if (sessionStorage.getItem('hc_unlocked') === '1') {
         document.getElementById('lockScreen').classList.add('hidden');
       }
     }
 
     function checkPin() {
       if (document.getElementById('pinInput').value === APP_PIN) {
-        localStorage.setItem('hc_unlocked', '1');
+        sessionStorage.setItem('hc_unlocked', '1');
         document.getElementById('lockScreen').classList.add('hidden');
         fetchAllData();
       } else {
@@ -514,8 +519,12 @@
       }
       setSyncing(true);
       try {
-        const res = await fetch(API_URL);
+        const res = await fetch(`${API_URL}?adminKey=${encodeURIComponent(ADMIN_KEY)}`);
         const data = await res.json();
+        if (data.status === 'unauthorized') {
+          alert("مفتاح الإدارة غير مطابق، راجع ADMIN_KEY.");
+          return;
+        }
         state.cases = (data.cases || []).map(c => ({
           ...c,
           phone: normalizePhone(c.phone),
@@ -539,12 +548,13 @@
     async function sendAction(payload) {
       setSyncing(true);
       try {
+        const bodyObj = Object.assign({}, payload, { adminKey: ADMIN_KEY });
         const res = await fetch(API_URL, {
           method: 'POST',
-          body: JSON.stringify(payload)
+          body: JSON.stringify(bodyObj)
         });
         const data = await res.json();
-        if (data && (data.status === 'slot_taken' || data.status === 'slot_required')) {
+        if (data && (data.status === 'slot_taken' || data.status === 'slot_required' || data.status === 'duplicate_phone' || data.status === 'invalid_phone' || data.status === 'unauthorized')) {
           return data;
         }
         if (!payload.skipRefresh) await fetchAllData();
@@ -600,9 +610,11 @@
 
     async function loadClientDaySlots() {
       const warnBox = document.getElementById('clDateWarning');
+      const dupBox = document.getElementById('clDuplicateWarning');
       const statusEl = document.getElementById('clSlotsStatus');
       const dateVal = formatCleanDate(document.getElementById('clDate').value);
       warnBox.classList.add('hidden');
+      dupBox.classList.add('hidden');
 
       if (!dateVal || API_URL.includes("PUT_YOUR_SCRIPT")) {
         currentDayFullSlots = [];
@@ -627,13 +639,18 @@
         alert("رابط قاعدة البيانات غير مضبوط بعد.");
         return;
       }
+      const warnBox = document.getElementById('clDateWarning');
+      const dupBox = document.getElementById('clDuplicateWarning');
+      warnBox.classList.add('hidden');
+      dupBox.classList.add('hidden');
+
       const phone = normalizePhone(document.getElementById('clPhone').value);
       if (!phone) return;
       const dateVal = formatCleanDate(document.getElementById('clDate').value) || getLocalTodayISO();
       const dayName = getArabicDayFromDate(dateVal);
 
       if (!selectedClientSlot || currentDayFullSlots.includes(selectedClientSlot)) {
-        document.getElementById('clDateWarning').classList.remove('hidden');
+        warnBox.classList.remove('hidden');
         return;
       }
 
@@ -664,13 +681,19 @@
         currentDayFullSlots = Array.isArray(result.fullSlots) ? result.fullSlots : currentDayFullSlots.concat(selectedClientSlot);
         selectedClientSlot = "";
         renderClientSlots();
-        document.getElementById('clDateWarning').classList.remove('hidden');
+        warnBox.classList.remove('hidden');
+        return;
+      }
+
+      if (result && result.status === 'duplicate_phone') {
+        dupBox.classList.remove('hidden');
         return;
       }
 
       document.getElementById('clientForm').reset();
       document.getElementById('clDate').value = dateVal;
-      document.getElementById('clDateWarning').classList.add('hidden');
+      warnBox.classList.add('hidden');
+      dupBox.classList.add('hidden');
       document.getElementById('clSuccessBox').classList.remove('hidden');
       selectedClientSlot = "";
       await loadClientDaySlots();
@@ -1195,7 +1218,7 @@
 
     if (!isClientMode) {
       initDate();
-      if (localStorage.getItem('hc_unlocked') === '1') fetchAllData();
+      if (sessionStorage.getItem('hc_unlocked') === '1') fetchAllData();
     }
   </script>
 </body>
