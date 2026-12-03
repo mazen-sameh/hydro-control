@@ -18,21 +18,22 @@
 </head>
 <body class="text-slate-800 pb-16">
 
+  <!-- شاشة الباسورد (1111) -->
   <div id="adminLoginScreen" class="fixed inset-0 bg-[#071936]/95 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
       <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('aLoginFallback').classList.remove('hidden');" class="w-20 h-20 object-contain mx-auto mb-2 rounded-xl">
       <div id="aLoginFallback" class="hidden w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
       <h2 class="text-lg font-extrabold text-slate-800">لوحة الإدارة — هايدرو كنترول</h2>
-      <p class="text-xs text-slate-500 mt-1 mb-4">أدخل حساب الإدارة للمتابعة</p>
+      <p class="text-xs text-slate-500 mt-1 mb-4">أدخل كلمة المرور للدخول</p>
       <form onsubmit="handleAdminLogin(event)" class="space-y-3 text-right">
-        <input type="text" id="adminUserInput" required autocomplete="username" placeholder="اسم المستخدم" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-sky-500">
-        <input type="password" id="adminPassInput" required autocomplete="current-password" placeholder="كلمة المرور" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-sky-500">
-        <button type="submit" id="adminLoginBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl transition">دخول النظام</button>
+        <input type="password" id="adminPassInput" required autocomplete="current-password" placeholder="كلمة المرور" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-center focus:outline-none focus:border-sky-500">
+        <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl transition">دخول النظام</button>
       </form>
-      <p id="adminLoginError" class="text-xs text-rose-600 font-bold mt-2.5 hidden"></p>
+      <p id="adminLoginError" class="text-xs text-rose-600 font-bold mt-2.5 hidden">كلمة المرور غير صحيحة</p>
     </div>
   </div>
 
+  <!-- لوحة الإدارة -->
   <div id="adminApp" class="hidden">
     <header class="bg-[#071936] text-white shadow-md sticky top-0 z-30">
       <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -243,13 +244,12 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec";
-    const ADMIN_TOKEN_KEY = "hc_admin_session_token";
+    const ADMIN_PASS = "1234";
 
     let state = { cases: [], techs: ['سامح محمود', 'سيد'], settlements: [], incomeLogs: [] };
 
     initDates();
-    const sess = readAdminSession();
-    if (sess && sess.token) {
+    if (sessionStorage.getItem('hc_admin_auth') === '1') {
       showAdminApp();
       fetchAdminData();
     }
@@ -285,27 +285,23 @@
       return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[m]));
     }
 
-    function saveAdminSession(token, expiresAt) {
-      localStorage.setItem(ADMIN_TOKEN_KEY, JSON.stringify({ token: token, expiresAt: Number(expiresAt || 0) }));
-    }
-
-    function readAdminSession() {
-      try {
-        const raw = localStorage.getItem(ADMIN_TOKEN_KEY);
-        if (!raw) return null;
-        const p = JSON.parse(raw);
-        if (!p.token || !p.expiresAt || Date.now() > Number(p.expiresAt)) {
-          localStorage.removeItem(ADMIN_TOKEN_KEY);
-          return null;
-        }
-        return p;
-      } catch (err) {
-        return null;
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const pass = document.getElementById('adminPassInput').value.trim();
+      const errEl = document.getElementById('adminLoginError');
+      if (pass !== ADMIN_PASS) {
+        errEl.classList.remove('hidden');
+        return;
       }
+      errEl.classList.add('hidden');
+      sessionStorage.setItem('hc_admin_auth', '1');
+      document.getElementById('adminPassInput').value = '';
+      showAdminApp();
+      fetchAdminData();
     }
 
     function logoutAdmin() {
-      localStorage.removeItem(ADMIN_TOKEN_KEY);
+      sessionStorage.removeItem('hc_admin_auth');
       document.getElementById('adminApp').classList.add('hidden');
       document.getElementById('adminLoginScreen').classList.remove('hidden');
       document.getElementById('adminLoginScreen').classList.add('flex');
@@ -317,84 +313,23 @@
       document.getElementById('adminApp').classList.remove('hidden');
     }
 
-    async function handleAdminLogin(e) {
-      e.preventDefault();
-      const errEl = document.getElementById('adminLoginError');
-      errEl.classList.add('hidden');
-
-      if (API_URL.includes("PUT_YOUR_SCRIPT")) {
-        errEl.textContent = "تعذر إتمام تسجيل الدخول.";
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      const btn = document.getElementById('adminLoginBtn');
-      btn.disabled = true;
-      btn.textContent = "جاري الدخول...";
-
-      try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'login',
-            expectedRole: 'admin',
-            username: document.getElementById('adminUserInput').value.trim(),
-            password: document.getElementById('adminPassInput').value
-          })
-        });
-        const data = await res.json();
-        if (data.status !== 'ok' || !data.token) {
-          errEl.textContent = data.message || "بيانات الدخول غير صحيحة";
-          errEl.classList.remove('hidden');
-          return;
-        }
-        saveAdminSession(data.token, data.expiresAt);
-        document.getElementById('adminPassInput').value = "";
-        showAdminApp();
-        await fetchAdminData();
-      } catch (err) {
-        errEl.textContent = "تعذر إتمام تسجيل الدخول.";
-        errEl.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "دخول النظام";
-      }
-    }
-
     async function apiPost(payload) {
-      const s = readAdminSession();
-      if (!s) {
-        logoutAdmin();
-        return { status: 'unauthorized' };
+      if (API_URL.includes("PUT_YOUR_SCRIPT")) {
+        alert("ضع رابط Google Apps Script في API_URL أولاً.");
+        return { status: 'error' };
       }
-      try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify(Object.assign({}, payload, { token: s.token }))
-        });
-        const data = await res.json();
-        if (data.status === 'unauthorized') {
-          logoutAdmin();
-        }
-        return data;
-      } catch (err) {
-        return { status: 'error', message: 'تعذر تنفيذ العملية' };
-      }
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
     }
 
     async function fetchAdminData() {
-      const s = readAdminSession();
-      if (!s) {
-        logoutAdmin();
-        return;
-      }
+      if (API_URL.includes("PUT_YOUR_SCRIPT")) return;
       try {
-        const res = await fetch(`${API_URL}?token=${encodeURIComponent(s.token)}`);
+        const res = await fetch(API_URL);
         const data = await res.json();
-        if (data.status === 'unauthorized') {
-          logoutAdmin();
-          return;
-        }
         if (data.status === 'ok') {
           state.cases = data.cases || [];
           state.techs = (data.techs && data.techs.length) ? data.techs : ['سامح محمود', 'سيد'];
@@ -442,7 +377,7 @@
         initDates();
         await fetchAdminData();
         switchTab('pending');
-      } else if (res.status !== 'unauthorized') {
+      } else {
         alert(res.message || "تعذر حفظ الحالة");
       }
     }
@@ -486,20 +421,18 @@
       });
       closeEditModal();
       if (res.status === 'ok') await fetchAdminData();
-      else if (res.status !== 'unauthorized') alert(res.message || "تعذر حفظ التعديل");
+      else alert(res.message || "تعذر حفظ التعديل");
     }
 
     async function changeTech(id, newTech) {
       const res = await apiPost({ action: 'updateCase', id: id, updates: { tech: newTech } });
       if (res.status === 'ok') await fetchAdminData();
-      else if (res.status !== 'unauthorized') alert(res.message || "تعذر تغيير الفني");
     }
 
     async function cancelCase(id) {
       if (!confirm("إلغاء هذا الميعاد؟")) return;
       const res = await apiPost({ action: 'updateCase', id: id, updates: { status: 'cancelled' } });
       if (res.status === 'ok') await fetchAdminData();
-      else if (res.status !== 'unauthorized') alert(res.message || "تعذر إلغاء الميعاد");
     }
 
     function openCompleteModal(id) {
@@ -542,14 +475,12 @@
         }
       });
       if (res.status === 'ok') await fetchAdminData();
-      else if (res.status !== 'unauthorized') alert(res.message || "تعذر إنهاء الحالة");
     }
 
     async function deleteDone(id) {
       if (!confirm("حذف الحالة نهائياً؟")) return;
       const res = await apiPost({ action: 'deleteCase', id: id });
       if (res.status === 'ok') await fetchAdminData();
-      else if (res.status !== 'unauthorized') alert(res.message || "تعذر حذف الحالة");
     }
 
     async function handleAddTech() {
@@ -559,7 +490,6 @@
       inp.value = '';
       const res = await apiPost({ action: 'addTech', name: name });
       if (res.status === 'ok') await fetchAdminData();
-      else if (res.status !== 'unauthorized') alert(res.message || "تعذر إضافة الفني");
     }
 
     async function handleAddTechIncome(e) {
@@ -575,8 +505,6 @@
       if (res.status === 'ok') {
         document.getElementById('incAmount').value = '';
         await fetchAdminData();
-      } else if (res.status !== 'unauthorized') {
-        alert(res.message || "تعذر تسجيل الدخل");
       }
     }
 
@@ -587,7 +515,6 @@
         data: { tech: tech, collected: collected, cost: cost, net: net }
       });
       if (res.status === 'ok') await fetchAdminData();
-      else if (res.status !== 'unauthorized') alert(res.message || "تعذر تصفير الحساب");
     }
 
     function renderAll() {
