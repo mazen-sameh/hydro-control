@@ -23,7 +23,7 @@
   <!-- نظام الإدارة الداخلي -->
   <div id="adminPortal">
     <!-- شاشة القفل -->
-    <div id="lockScreen" class="fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
+    <div id="lockScreen" class="hidden fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
         <div class="w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
         <h2 class="text-xl font-extrabold text-slate-800">هايدرو كنترول</h2>
@@ -486,10 +486,10 @@ async function fetchAllData() {
   try {
     const d = await apiCall('getAll');
     if (d.error === 'auth') { sessionExpired(); return; }
-    if (d.error || d.role !== 'admin') { TOKEN=''; localStorage.removeItem('hc_admin_token'); await openLock(); showPinErr('الصفحة دى للأدمن بس.'); return; }
+    if (d.error || d.role !== 'admin') { if (d.role && d.role !== 'admin') { TOKEN=''; localStorage.removeItem('hc_admin_token'); await openLock(); showPinErr('الصفحة دى للأدمن بس.'); } else { alert('السيرفر مشغول، جرّب تحديث الصفحة تانى.'); } return; }
     applyData(d);
     document.getElementById('lockScreen').classList.add('hidden');
-  } catch (err) { console.error(err); alert("تعذر الاتصال بقاعدة البيانات، تأكد من الإنترنت وصلاحية الرابط."); }
+  } catch (err) { console.error(err); if (!fetchAllData._r) { fetchAllData._r = 1; setTimeout(fetchAllData, 2500); } else { alert("تعذر الاتصال بقاعدة البيانات، تأكد من الإنترنت وصلاحية الرابط."); } }
   finally { setSyncing(false); }
 }
 async function sendAction(payload) {
