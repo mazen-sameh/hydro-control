@@ -468,13 +468,15 @@ function copyClientFormLink() {
       el.classList.toggle('flex', isLoading);
     }
 
-    async function apiCall(action,data){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'api',token:TOKEN,action,data:data||{}})});return r.json();}
+    function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];});}
+function js(s){return esc(JSON.stringify(String(s==null?'':s)));}
+async function apiCall(action,data){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'api',token:TOKEN,action,data:data||{}})});return r.json();}
 function applyData(d){
   state.cases=(d.cases||[]).map(c=>({...c,phone:normalizePhone(c.phone),date:formatCleanDate(c.date)}));
   state.techs=(d.techs&&d.techs.length)?d.techs.map(t=>t.name):['سامح محمود','سيد'];
   state.settlements=d.settlements||[];
   state.incomeLogs=(d.payments||[]).map(x=>({...x,date:formatCleanDate(x.date)}));
-  const sel=document.getElementById('pwTech');if(sel){sel.innerHTML=(d.techs||[]).map(t=>`<option value="${t.name}">${t.name}${t.hasLogin?' ✓':''}</option>`).join('');}
+  const sel=document.getElementById('pwTech');if(sel){sel.innerHTML=(d.techs||[]).map(t=>`<option value="${esc(t.name)}">${esc(t.name)}${t.hasLogin?' ✓':''}</option>`).join('');}
   renderAll();
 }
 function sessionExpired(){TOKEN='';localStorage.removeItem('hc_admin_token');openLock();}
@@ -550,7 +552,7 @@ async function handleAddCase(e) {
       document.getElementById('eNotes').value = c.notes || '';
 
       const eTech = document.getElementById('eTech');
-      eTech.innerHTML = state.techs.map(t => `<option value="${t}" ${t === c.tech ? 'selected' : ''}>${t}</option>`).join('');
+      eTech.innerHTML = state.techs.map(t => `<option value="${esc(t)}" ${t === c.tech ? 'selected' : ''}>${esc(t)}</option>`).join('');
       updateDayLabel('eDate', 'eDayBadge');
 
       const m = document.getElementById('editModal');
@@ -648,13 +650,13 @@ async function handleAddCase(e) {
       area.innerHTML = `
         <div style="font-family:'Cairo',sans-serif;direction:rtl;border:2px solid #0284c7;border-radius:14px;padding:20px;">
           <h2 style="margin:0 0 8px 0;color:#0369a1;">هايدرو كنترول (Hydro Control) - بطاقة زيارة</h2>
-          <p style="margin:4px 0;"><strong>الفني المسؤول:</strong> ${c.tech}</p>
-          <p style="margin:4px 0;"><strong>تاريخ الزيارة:</strong> ${dayText} ${cleanDate || '-'} ${c.time ? '| الوقت: ' + c.time : ''}</p>
-          <p style="margin:4px 0;"><strong>العميل:</strong> ${c.name}</p>
-          <p style="margin:4px 0;"><strong>رقم التليفون:</strong> ${normalizePhone(c.phone)}</p>
-          <p style="margin:4px 0;"><strong>العنوان:</strong> ${c.address || '-'}</p>
-          <p style="margin:4px 0;"><strong>اللوكيشن:</strong> ${c.location || '-'}</p>
-          <p style="margin:4px 0;"><strong>الملاحظات:</strong> ${c.notes || '-'}</p>
+          <p style="margin:4px 0;"><strong>الفني المسؤول:</strong> ${esc(c.tech)}</p>
+          <p style="margin:4px 0;"><strong>تاريخ الزيارة:</strong> ${esc(dayText)} ${esc(cleanDate || '-')} ${c.time ? '| الوقت: ' + esc(c.time) : ''}</p>
+          <p style="margin:4px 0;"><strong>العميل:</strong> ${esc(c.name)}</p>
+          <p style="margin:4px 0;"><strong>رقم التليفون:</strong> ${esc(normalizePhone(c.phone))}</p>
+          <p style="margin:4px 0;"><strong>العنوان:</strong> ${esc(c.address || '-')}</p>
+          <p style="margin:4px 0;"><strong>اللوكيشن:</strong> ${esc(c.location || '-')}</p>
+          <p style="margin:4px 0;"><strong>الملاحظات:</strong> ${esc(c.notes || '-')}</p>
         </div>
       `;
       window.print();
@@ -775,9 +777,9 @@ async function handleAddCase(e) {
       const prevFilter = filterTech.value;
       const prevIncTech = incTech.value;
 
-      cTech.innerHTML = state.techs.map(t => `<option value="${t}">${t}</option>`).join('');
-      incTech.innerHTML = state.techs.map(t => `<option value="${t}">${t}</option>`).join('');
-      filterTech.innerHTML = `<option value="all">كل الفنيين</option>` + state.techs.map(t => `<option value="${t}">${t}</option>`).join('');
+      cTech.innerHTML = state.techs.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+      incTech.innerHTML = state.techs.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+      filterTech.innerHTML = `<option value="all">كل الفنيين</option>` + state.techs.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
 
       filterTech.value = prevFilter || 'all';
       if (prevIncTech && state.techs.includes(prevIncTech)) incTech.value = prevIncTech;
@@ -792,51 +794,51 @@ async function handleAddCase(e) {
       const waClient = toWhatsAppInternational(localPhone);
       const cleanDate = formatCleanDate(c.date);
       const dayText = c.dayName || getArabicDayFromDate(cleanDate);
-      const techOptions = state.techs.map(t => `<option value="${t}" ${t === c.tech ? 'selected' : ''}>${t}</option>`).join('');
+      const techOptions = state.techs.map(t => `<option value="${esc(t)}" ${t === c.tech ? 'selected' : ''}>${esc(t)}</option>`).join('');
       const safeLoc = c.location && /^https?:\/\//i.test(c.location.trim()) ? c.location.trim() : (c.location ? 'https://' + c.location.trim() : '');
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
           <div class="bg-sky-50 border-b border-sky-100 px-4 py-2 flex items-center justify-between text-xs font-extrabold text-sky-900">
-            <span>📅 تاريخ الزيارة: ${dayText} <span dir="ltr">${cleanDate || 'غير محدد'}</span></span>
-            ${c.time ? `<span class="bg-white text-sky-700 px-2 py-0.5 rounded-md border border-sky-200">⏰ ${c.time}</span>` : ''}
+            <span>📅 تاريخ الزيارة: ${esc(dayText)} <span dir="ltr">${esc(cleanDate || 'غير محدد')}</span></span>
+            ${c.time ? `<span class="bg-white text-sky-700 px-2 py-0.5 rounded-md border border-sky-200">⏰ ${esc(c.time)}</span>` : ''}
           </div>
 
           <div class="p-4 flex-1 flex flex-col justify-between gap-3">
             <div>
               <div class="flex items-center justify-between gap-2">
-                <h3 class="font-extrabold text-slate-800 text-base">${c.name}</h3>
-                <button onclick="openEditModal('${c.id}')" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg transition">✎ تعديل</button>
+                <h3 class="font-extrabold text-slate-800 text-base">${esc(c.name)}</h3>
+                <button onclick="openEditModal(${js(c.id)})" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg transition">✎ تعديل</button>
               </div>
               <div class="flex flex-wrap items-center gap-2 mt-1.5">
-                <a href="tel:${localPhone}" class="text-xs font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-lg" dir="ltr">${localPhone}</a>
-                <a href="https://wa.me/${waClient}" target="_blank" class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">واتساب العميل</a>
-                ${safeLoc ? `<a href="${safeLoc}" target="_blank" class="text-xs font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg">اللوكيشن</a>` : ''}
+                <a href="tel:${esc(localPhone)}" class="text-xs font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-lg" dir="ltr">${esc(localPhone)}</a>
+                <a href="https://wa.me/${esc(waClient)}" target="_blank" class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">واتساب العميل</a>
+                ${safeLoc ? `<a href="${esc(safeLoc)}" target="_blank" class="text-xs font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg">اللوكيشن</a>` : ''}
               </div>
-              ${c.address ? `<p class="text-xs text-slate-600 mt-2">📍 ${c.address}</p>` : ''}
-              ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mt-2">📝 ${c.notes}</p>` : ''}
+              ${c.address ? `<p class="text-xs text-slate-600 mt-2">📍 ${esc(c.address)}</p>` : ''}
+              ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mt-2">📝 ${esc(c.notes)}</p>` : ''}
             </div>
 
             <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-2">
               <div class="text-[11px] font-bold text-slate-600">إرسال بيانات الحالة واللينك للفني:</div>
               <div class="flex flex-wrap gap-1.5">
-                <button onclick="sendToTechWhatsApp('${c.id}', 'سامح محمود')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">إرسال لسامح</button>
-                <button onclick="sendToTechWhatsApp('${c.id}', 'سيد')" class="bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">إرسال لسيد</button>
-                <button onclick="copyDispatchText('${c.id}')" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">نسخ Text</button>
-                <button onclick="printCasePDF('${c.id}')" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">PDF</button>
+                <button onclick="sendToTechWhatsApp(${js(c.id)}, 'سامح محمود')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">إرسال لسامح</button>
+                <button onclick="sendToTechWhatsApp(${js(c.id)}, 'سيد')" class="bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">إرسال لسيد</button>
+                <button onclick="copyDispatchText(${js(c.id)})" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">نسخ Text</button>
+                <button onclick="printCasePDF(${js(c.id)})" class="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">PDF</button>
               </div>
             </div>
 
             <div class="border-t pt-3 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-500">الفني المسؤول:</span>
-                <select onchange="changeCaseTech('${c.id}', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-slate-50">
+                <select onchange="changeCaseTech(${js(c.id)}, this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-slate-50">
                   ${techOptions}
                 </select>
               </div>
               <div class="flex gap-2">
-                <button onclick="openCompleteModal('${c.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 rounded-xl transition">✓ تم (إنهاء وحساب)</button>
-                <button onclick="cancelCase('${c.id}')" class="px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-2 rounded-xl transition">إلغاء الميعاد</button>
+                <button onclick="openCompleteModal(${js(c.id)})" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 rounded-xl transition">✓ تم (إنهاء وحساب)</button>
+                <button onclick="cancelCase(${js(c.id)})" class="px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-2 rounded-xl transition">إلغاء الميعاد</button>
               </div>
             </div>
           </div>
@@ -891,11 +893,11 @@ async function handleAddCase(e) {
           : `${g.dayName ? g.dayName + ' — ' : ''}${g.dateKey}`;
 
         return `
-          <div data-day-key="${g.dateKey}" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <button type="button" onclick="toggleDayGroup('${g.dateKey}')" class="w-full px-4 py-3 bg-slate-50 hover:bg-sky-50/70 flex items-center justify-between gap-2 text-right transition">
+          <div data-day-key="${esc(g.dateKey)}" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <button type="button" onclick="toggleDayGroup(${js(g.dateKey)})" class="w-full px-4 py-3 bg-slate-50 hover:bg-sky-50/70 flex items-center justify-between gap-2 text-right transition">
               <div class="flex items-center gap-2.5">
                 <span class="text-sky-700 font-extrabold text-sm">${isOpen ? '▾' : '▸'}</span>
-                <span class="font-extrabold text-slate-800 text-sm sm:text-base" dir="ltr">${titleText}</span>
+                <span class="font-extrabold text-slate-800 text-sm sm:text-base" dir="ltr">${esc(titleText)}</span>
               </div>
               <span class="bg-sky-100 text-sky-800 font-extrabold text-xs px-3 py-1 rounded-full">
                 ${g.items.length} ${g.items.length === 1 ? 'حالة' : 'حالات'}
@@ -935,7 +937,7 @@ async function handleAddCase(e) {
         return `
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between border-b pb-2.5 mb-3">
-              <h3 class="font-extrabold text-base text-slate-800">${tech}</h3>
+              <h3 class="font-extrabold text-base text-slate-800">${esc(tech)}</h3>
               <span class="text-xs bg-sky-50 text-sky-700 font-bold px-2.5 py-1 rounded-lg">${techDone.length} حالة منتهية</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center mb-4">
@@ -956,8 +958,8 @@ async function handleAddCase(e) {
                 <div class="font-extrabold text-sm text-sky-700 mt-0.5">${curNet} ج.م</div>
               </div>
             </div>
-            <button onclick="settleTechnician('${tech}', ${curCol}, ${curCost}, ${curNet})" ${curCol === 0 && curCost === 0 && incomeTotal === 0 ? 'disabled' : ''} class="w-full bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs py-2.5 rounded-xl transition">
-              تصفير حساب ${tech}
+            <button onclick="settleTechnician(${js(tech)}, ${curCol}, ${curCost}, ${curNet})" ${curCol === 0 && curCost === 0 && incomeTotal === 0 ? 'disabled' : ''} class="w-full bg-slate-800 hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs py-2.5 rounded-xl transition">
+              تصفير حساب ${esc(tech)}
             </button>
           </div>
         `;
@@ -967,8 +969,8 @@ async function handleAddCase(e) {
       const sortedIncome = state.incomeLogs.slice().sort((a, b) => formatCleanDate(b.date).localeCompare(formatCleanDate(a.date)));
       incBody.innerHTML = sortedIncome.map(x => `
         <tr>
-          <td class="p-2.5 font-bold" dir="ltr">${formatCleanDate(x.date)}</td>
-          <td class="p-2.5 font-bold text-slate-800">${x.tech}</td>
+          <td class="p-2.5 font-bold" dir="ltr">${esc(formatCleanDate(x.date))}</td>
+          <td class="p-2.5 font-bold text-slate-800">${esc(x.tech)}</td>
           <td class="p-2.5 font-extrabold text-emerald-700">${Number(x.amount || 0)} ج.م</td>
         </tr>
       `).join('') || `<tr><td colspan="3" class="p-4 text-center text-slate-400">لم يتم تسجيل مبالغ داخلة بالتاريخ بعد</td></tr>`;
@@ -976,11 +978,11 @@ async function handleAddCase(e) {
       const sBody = document.getElementById('settlementsBody');
       sBody.innerHTML = state.settlements.slice().reverse().map(s => `
         <tr>
-          <td class="p-2.5 font-bold">${s.tech}</td>
-          <td class="p-2.5">${s.collected} ج.م</td>
-          <td class="p-2.5">${s.cost} ج.م</td>
-          <td class="p-2.5 font-bold text-emerald-700">${s.net} ج.م</td>
-          <td class="p-2.5 text-slate-500" dir="ltr">${s.date}</td>
+          <td class="p-2.5 font-bold">${esc(s.tech)}</td>
+          <td class="p-2.5">${esc(s.collected)} ج.م</td>
+          <td class="p-2.5">${esc(s.cost)} ج.م</td>
+          <td class="p-2.5 font-bold text-emerald-700">${esc(s.net)} ج.م</td>
+          <td class="p-2.5 text-slate-500" dir="ltr">${esc(s.date)}</td>
         </tr>
       `).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-400">لا توجد عمليات تصفير سابقة</td></tr>`;
     }
@@ -994,16 +996,16 @@ async function handleAddCase(e) {
       const tbody = document.getElementById('doneTableBody');
       tbody.innerHTML = done.slice().reverse().map(c => `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 text-xs" dir="ltr">${formatCleanDate(c.date) || ''}</td>
-          <td class="p-3 font-bold">${c.name}</td>
-          <td class="p-3" dir="ltr">${normalizePhone(c.phone)}</td>
-          <td class="p-3 text-xs text-slate-600">${c.address || '-'}</td>
-          <td class="p-3 font-bold text-sky-700">${c.tech}</td>
-          <td class="p-3 font-bold">${c.collected}</td>
-          <td class="p-3 text-amber-700">${c.techCost}</td>
-          <td class="p-3 font-extrabold text-emerald-700">${c.net}</td>
+          <td class="p-3 text-xs" dir="ltr">${esc(formatCleanDate(c.date) || '')}</td>
+          <td class="p-3 font-bold">${esc(c.name)}</td>
+          <td class="p-3" dir="ltr">${esc(normalizePhone(c.phone))}</td>
+          <td class="p-3 text-xs text-slate-600">${esc(c.address || '-')}</td>
+          <td class="p-3 font-bold text-sky-700">${esc(c.tech)}</td>
+          <td class="p-3 font-bold">${esc(c.collected)}</td>
+          <td class="p-3 text-amber-700">${esc(c.techCost)}</td>
+          <td class="p-3 font-extrabold text-emerald-700">${esc(c.net)}</td>
           <td class="p-3">
-            <button onclick="deleteDoneCase('${c.id}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs px-2.5 py-1 rounded-lg transition">حذف</button>
+            <button onclick="deleteDoneCase(${js(c.id)})" class="bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs px-2.5 py-1 rounded-lg transition">حذف</button>
           </td>
         </tr>
       `).join('') || `<tr><td colspan="9" class="p-6 text-center text-slate-400">لا توجد حالات منتهية مطابقة</td></tr>`;
