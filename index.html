@@ -133,6 +133,13 @@
           </div>
           <p class="text-[11px] text-slate-500">اليوم المقفول مش بيقبل حجز جديد من لينك العملاء ولينك داره. الحجوزات الموجودة زى ما هى.</p>
           <div id="closedDaysList" class="flex flex-wrap gap-2"></div>
+          <h3 class="font-extrabold text-slate-800 text-xs pt-2">قفل ميعاد واحد فى يوم</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" id="closeSlotDate" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white">
+            <select id="closeSlotTime" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"><option value="10:00 ص">10:00 ص</option><option value="01:00 م">01:00 م</option><option value="04:00 م">04:00 م</option></select>
+            <button type="button" onclick="closeSlotNow()" class="bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-4 py-1.5 text-xs font-bold">قفل الميعاد</button>
+          </div>
+          <div id="closedSlotsList" class="flex flex-wrap gap-2"></div>
         </div>
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -486,13 +493,16 @@ function applyData(d){
   state.cases=(d.cases||[]).map(c=>({...c,phone:normalizePhone(c.phone),date:formatCleanDate(c.date)}));
   state.techs=(d.techs&&d.techs.length)?d.techs.map(t=>t.name):['سامح محمود','سيد'];
   state.settlements=d.settlements||[];
-  state.closedDays=d.closedDays||[];renderClosedDays();
+  state.closedDays=d.closedDays||[];renderClosedDays();state.closedSlots=d.closedSlots||[];renderClosedSlots();
   state.incomeLogs=(d.payments||[]).map(x=>({...x,date:formatCleanDate(x.date)}));
   const sel=document.getElementById('pwTech');if(sel){sel.innerHTML=(d.techs||[]).map(t=>`<option value="${esc(t.name)}">${esc(t.name)}${t.hasLogin?' ✓':''}</option>`).join('');}
   renderAll();
 }
 function renderClosedDays(){const el=document.getElementById('closedDaysList');if(!el)return;const l=state.closedDays||[];el.innerHTML=l.length?l.map(x=>`<span class="inline-flex items-center gap-2 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-1 text-xs font-bold">${esc(x)} <button type="button" onclick="openDayNow('${esc(x)}')" class="text-emerald-700 underline">فتح</button></span>`).join(''):'<span class="text-xs text-slate-400">مفيش أيام مقفولة</span>';}
 async function closeDayNow(){const v=document.getElementById('closeDayDate').value;if(!v){alert('اختار التاريخ الأول');return}if(!confirm('تقفل الحجز يوم '+v+'؟')){return}const d=await apiCall('closeDay',{date:v});if(d.error){alert(d.error);return}applyData(d);}
+function renderClosedSlots(){const el=document.getElementById('closedSlotsList');if(!el)return;const l=state.closedSlots||[];el.innerHTML=l.length?l.map(x=>{const i=String(x).indexOf('|');const dt=String(x).slice(0,i),sl=String(x).slice(i+1);return `<span class="inline-flex items-center gap-2 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-1 text-xs font-bold">${esc(dt)} - ${esc(sl)} <button type="button" data-d="${esc(dt)}" data-s="${esc(sl)}" onclick="openSlotNow(this.dataset.d,this.dataset.s)" class="text-emerald-700 underline">فتح</button></span>`}).join(''):'<span class="text-xs text-slate-400">مفيش مواعيد مقفولة</span>';}
+async function closeSlotNow(){const v=document.getElementById('closeSlotDate').value,t=document.getElementById('closeSlotTime').value;if(!v){alert('اختار التاريخ الأول');return}if(!confirm('تقفل ميعاد '+t+' يوم '+v+'؟')){return}const d=await apiCall('closeSlot',{date:v,slot:t});if(d.error){alert(d.error);return}applyData(d);}
+async function openSlotNow(v,t){const d=await apiCall('openSlot',{date:v,slot:t});if(d.error){alert(d.error);return}applyData(d);}
 async function openDayNow(v){const d=await apiCall('openDay',{date:v});if(d.error){alert(d.error);return}applyData(d);}
 function sessionExpired(){TOKEN='';localStorage.removeItem('hc_admin_token');openLock();}
 async function fetchAllData() {
