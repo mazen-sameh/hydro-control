@@ -125,6 +125,15 @@
 
       <!-- 2. الحالات اللي لسه هتتم -->
       <section id="sec-pending" class="hidden space-y-3">
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2">
+          <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">قفل يوم من الحجز</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" id="closeDayDate" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white">
+            <button type="button" onclick="closeDayNow()" class="bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-4 py-1.5 text-xs font-bold">قفل اليوم</button>
+          </div>
+          <p class="text-[11px] text-slate-500">اليوم المقفول مش بيقبل حجز جديد من لينك العملاء ولينك داره. الحجوزات الموجودة زى ما هى.</p>
+          <div id="closedDaysList" class="flex flex-wrap gap-2"></div>
+        </div>
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">الحالات القادمة حسب الأيام (مرتبة من الأقرب)</h2>
@@ -477,10 +486,14 @@ function applyData(d){
   state.cases=(d.cases||[]).map(c=>({...c,phone:normalizePhone(c.phone),date:formatCleanDate(c.date)}));
   state.techs=(d.techs&&d.techs.length)?d.techs.map(t=>t.name):['سامح محمود','سيد'];
   state.settlements=d.settlements||[];
+  state.closedDays=d.closedDays||[];renderClosedDays();
   state.incomeLogs=(d.payments||[]).map(x=>({...x,date:formatCleanDate(x.date)}));
   const sel=document.getElementById('pwTech');if(sel){sel.innerHTML=(d.techs||[]).map(t=>`<option value="${esc(t.name)}">${esc(t.name)}${t.hasLogin?' ✓':''}</option>`).join('');}
   renderAll();
 }
+function renderClosedDays(){const el=document.getElementById('closedDaysList');if(!el)return;const l=state.closedDays||[];el.innerHTML=l.length?l.map(x=>`<span class="inline-flex items-center gap-2 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-1 text-xs font-bold">${esc(x)} <button type="button" onclick="openDayNow('${esc(x)}')" class="text-emerald-700 underline">فتح</button></span>`).join(''):'<span class="text-xs text-slate-400">مفيش أيام مقفولة</span>';}
+async function closeDayNow(){const v=document.getElementById('closeDayDate').value;if(!v){alert('اختار التاريخ الأول');return}if(!confirm('تقفل الحجز يوم '+v+'؟')){return}const d=await apiCall('closeDay',{date:v});if(d.error){alert(d.error);return}applyData(d);}
+async function openDayNow(v){const d=await apiCall('openDay',{date:v});if(d.error){alert(d.error);return}applyData(d);}
 function sessionExpired(){TOKEN='';localStorage.removeItem('hc_admin_token');openLock();}
 async function fetchAllData() {
   setSyncing(true);
