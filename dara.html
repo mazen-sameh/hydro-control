@@ -98,6 +98,7 @@
     const T0 = Date.now();
     const DAILY_SLOTS = ["10:00 ص", "01:00 م", "04:00 م"];
     let currentDayFullSlots = [];
+    let currentDayClosed = false;
     let selectedClientSlot = "";
     const ERR = {bad_phone:'رقم التليفون مش صحيح. اكتب رقم موبايل مصرى (01xxxxxxxxx).',bad_date:'التاريخ مش صحيح أو بعيد قوى. اختار يوم خلال ٣٠ يوم.',bad_slot:'اختار ميعاد من المواعيد المعروضة.',too_fast:'استنى ثوانى وجرّب تانى.',busy:'الخدمة مشغولة دلوقتى. جرّب بعد شوية.',bad_request:'حصل خطأ. جرّب تانى.'};
     async function submitIntake(c) {
@@ -167,7 +168,7 @@
       }
 
       if (!firstAvailable) {
-        statusEl.textContent = "لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار يوم آخر.";
+        statusEl.textContent = currentDayClosed ? "الحجز مقفول فى اليوم ده، يرجى اختيار يوم آخر." : "لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار يوم آخر.";
       } else {
         statusEl.textContent = "المواعيد المتاحة فقط قابلة للاختيار حسب الأسبقية.";
       }
@@ -213,10 +214,12 @@
       }
 
       statusEl.textContent = "جاري تحديث المواعيد المتاحة...";
+      currentDayClosed = false;
       try {
         const res = await fetch(`${ENDPOINT}?action=getDaySlots&date=${encodeURIComponent(dateVal)}`);
         const data = await res.json();
         currentDayFullSlots = Array.isArray(data.fullSlots) ? data.fullSlots : [];
+        currentDayClosed = !!data.closed;
       } catch (err) {
         currentDayFullSlots = [];
       }
