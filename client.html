@@ -191,6 +191,7 @@
       renderClientSlots();
     }
 
+    let slotsReqSeq = 0;
     async function loadClientDaySlots() {
       const warnBox = document.getElementById('clDateWarning');
       const dupBox = document.getElementById('clDuplicateWarning');
@@ -205,16 +206,29 @@
         return;
       }
 
-      statusEl.textContent = "جاري تحديث المواعيد المتاحة...";
+      const seq = ++slotsReqSeq;
+      statusEl.textContent = "جاري تحميل المواعيد المتاحة...";
       currentDayClosed = false;
-      try {
-        const res = await fetch(`${ENDPOINT}?action=getDaySlots&date=${encodeURIComponent(dateVal)}`);
-        const data = await res.json();
-        currentDayFullSlots = Array.isArray(data.fullSlots) ? data.fullSlots : [];
-        currentDayClosed = !!data.closed;
-      } catch (err) {
-        currentDayFullSlots = [];
+      document.getElementById('clSlotsGrid').innerHTML = DAILY_SLOTS.map(function (sl) { return '<button type="button" disabled class="border border-slate-200 bg-slate-100 text-slate-400 rounded-xl py-2.5 px-2 text-xs font-bold cursor-not-allowed animate-pulse">' + sl + '</button>'; }).join('');
+      let data = null;
+      for (let attempt = 0; attempt < 3 && !data; attempt++) {
+        const ctl = new AbortController();
+        const tm = setTimeout(function () { ctl.abort(); }, 15000);
+        try {
+          const res = await fetch(`${ENDPOINT}?action=getDaySlots&date=${encodeURIComponent(dateVal)}`, { signal: ctl.signal });
+          const j = await res.json();
+          if (j && Array.isArray(j.fullSlots)) data = j;
+        } catch (err) {}
+        clearTimeout(tm);
+        if (seq !== slotsReqSeq) return;
       }
+      if (seq !== slotsReqSeq) return;
+      if (!data) {
+        statusEl.innerHTML = 'تعذر تحميل المواعيد. <button type="button" onclick="loadClientDaySlots()" class="underline font-bold text-sky-700">إعادة المحاولة</button>';
+        return;
+      }
+      currentDayFullSlots = data.fullSlots;
+      currentDayClosed = !!data.closed;
       renderClientSlots();
     }
 
