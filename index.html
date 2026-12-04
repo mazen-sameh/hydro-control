@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>هايدرو كنترول | إدارة المواعيد والحسابات</title>
+  <title>أمان الدار | إدارة المواعيد والحسابات</title>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -40,7 +40,7 @@
     <header class="bg-gradient-to-l from-sky-800 to-cyan-700 text-white shadow-md sticky top-0 z-30">
       <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 class="text-lg sm:text-xl font-extrabold">هايدرو كنترول (Hydro Control)</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold">أمان الدار</h1>
           <p class="text-xs text-sky-100">متابعة المواعيد وحسابات الفنيين السحابية</p>
         </div>
         <div class="flex items-center gap-2">
@@ -674,7 +674,7 @@ async function handleAddCase(e) {
       const area = document.getElementById('printArea');
       area.innerHTML = `
         <div style="font-family:'Cairo',sans-serif;direction:rtl;border:2px solid #0284c7;border-radius:14px;padding:20px;">
-          <h2 style="margin:0 0 8px 0;color:#0369a1;">هايدرو كنترول (Hydro Control) - بطاقة زيارة</h2>
+          <h2 style="margin:0 0 8px 0;color:#0369a1;">أمان الدار - بطاقة زيارة</h2>
           <p style="margin:4px 0;"><strong>الفني المسؤول:</strong> ${esc(c.tech)}</p>
           <p style="margin:4px 0;"><strong>تاريخ الزيارة:</strong> ${esc(dayText)} ${esc(cleanDate || '-')} ${c.time ? '| الوقت: ' + esc(c.time) : ''}</p>
           <p style="margin:4px 0;"><strong>العميل:</strong> ${esc(c.name)}</p>
