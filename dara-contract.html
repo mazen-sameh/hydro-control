@@ -419,8 +419,7 @@ async function exportWeek(){
 function renderStats(){
   const st = S.stats || {};
   const cells = [
-    ['متسجل', num(st.units) + ' شقة'],
-    ['فاضل من ' + money(S.cfg.total), num(st.left) + ' شقة'],
+    ['شقق خلصت', num(st.units) + ' شقة'],
     ['عمارات', num(st.buildings)],
     ['مشاكل مفتوحة', num(st.open)]
   ];
