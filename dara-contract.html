@@ -65,10 +65,9 @@
       </div>
 
       <label class="text-[11px] font-bold text-slate-500 block mt-3">النتيجة *</label>
-      <div class="grid grid-cols-3 gap-2 mt-1">
-        <button type="button" data-res="ok" onclick="pickRes('ok')" class="resBtn border-2 border-slate-200 rounded-xl py-3 text-sm font-extrabold">سليم</button>
-        <button type="button" data-res="leak" onclick="pickRes('leak')" class="resBtn border-2 border-slate-200 rounded-xl py-3 text-sm font-extrabold">فيه تسريب</button>
-        <button type="button" data-res="recheck" onclick="pickRes('recheck')" class="resBtn border-2 border-slate-200 rounded-xl py-3 text-sm font-extrabold">محتاج متابعة</button>
+      <div class="grid grid-cols-2 gap-2 mt-1">
+        <button type="button" data-res="ok" onclick="pickRes('ok')" class="resBtn border-2 border-slate-200 rounded-xl py-3.5 text-sm font-extrabold">سليم</button>
+        <button type="button" data-res="leak" onclick="pickRes('leak')" class="resBtn border-2 border-slate-200 rounded-xl py-3.5 text-sm font-extrabold">فيه تسريب</button>
       </div>
 
       <label class="text-[11px] font-bold text-slate-500 block mt-3">ملاحظات (اللي شفته)</label>
@@ -119,7 +118,6 @@
         <select id="fRes" onchange="renderAdmin()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
           <option value="">كل النتائج</option>
           <option value="leak">فيه تسريب</option>
-          <option value="recheck">محتاج متابعة</option>
           <option value="ok">سليم</option>
         </select>
         <select id="fStatus" onchange="renderAdmin()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
@@ -159,7 +157,7 @@
         <div><label class="text-[11px] font-bold text-slate-500">الفني</label><select id="eTech" class="w-full border rounded-xl px-3 py-2 text-sm"></select></div>
         <div class="col-span-2"><label class="text-[11px] font-bold text-slate-500">النتيجة</label>
           <select id="eResult" onchange="syncEditProblem()" class="w-full border rounded-xl px-3 py-2 text-sm">
-            <option value="ok">سليم</option><option value="leak">فيه تسريب</option><option value="recheck">محتاج متابعة</option>
+            <option value="ok">سليم</option><option value="leak">فيه تسريب</option>
           </select>
         </div>
         <div class="col-span-2"><label class="text-[11px] font-bold text-slate-500">وصف المشكلة</label><input id="eProblem" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
@@ -446,7 +444,7 @@ function filtered(){
   const fs = document.getElementById('fStatus').value;
   return S.units.filter(u=>{
     if (fr && u.result !== fr) return false;
-    if (fs === 'open' && !((u.result === 'leak' || u.result === 'recheck') && u.pstatus !== 'fixed')) return false;
+    if (fs === 'open' && !(u.result === 'leak' && u.pstatus !== 'fixed')) return false;
     if (fs === 'fixed' && u.pstatus !== 'fixed') return false;
     if (!q) return true;
     const hay = [u.building,u.apt,u.name,u.phone,u.problem,u.notes,u.tech].join(' ').toLowerCase();
@@ -458,7 +456,7 @@ function renderAdmin(){
   const rows = filtered();
   document.getElementById('count').textContent = rows.length + ' شقة' + (rows.length > LIMIT ? ' — بيظهر أول ' + LIMIT : '');
   document.getElementById('list').innerHTML = rows.slice(0, LIMIT).map(u=>{
-    const st = (u.result === 'leak' || u.result === 'recheck')
+    const st = (u.result === 'leak')
       ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${u.pstatus==='fixed'?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}">${esc(PS_LABEL[u.pstatus]||'متبلغ')}</span>` : '';
     const contact = u.phone ? `<a href="tel:${esc(u.phone)}" class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-1 rounded-lg" dir="ltr">${esc(u.phone)}</a>
       <a href="${waLink(u.phone)}" target="_blank" class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded-lg">واتساب</a>` : '';
@@ -516,7 +514,7 @@ function openEdit(id){
 }
 function syncEditProblem(){
   const r = document.getElementById('eResult').value;
-  document.getElementById('eStatusWrap').classList.toggle('hidden', !(r === 'leak' || r === 'recheck'));
+  document.getElementById('eStatusWrap').classList.toggle('hidden', r !== 'leak');
 }
 function closeEdit(){ document.getElementById('editModal').classList.add('hidden'); EDIT_ID=null; }
 
@@ -534,8 +532,7 @@ async function saveEdit(){
     problem: document.getElementById('eProblem').value.trim(),
     notes: document.getElementById('eNotes').value.trim()
   };
-  const r = body.result;
-  if (r === 'leak' || r === 'recheck') body.pstatus = document.getElementById('ePstatus').value;
+  if (body.result === 'leak') body.pstatus = document.getElementById('ePstatus').value;
   try {
     const d = await api('daraUpdate', body);
     if (d.error) { alert(d.error); return; }
