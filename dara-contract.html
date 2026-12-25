@@ -558,9 +558,7 @@ function linksBase(){ return location.origin + location.pathname + '?t='; }
 
 (async function boot(){
   const t = new URLSearchParams(location.search).get('t');
-  if (t) { LINK = t; localStorage.setItem('hc_dara_t', t); }
-  else { LINK = localStorage.getItem('hc_dara_t') || ''; }
-  if (LINK) { MODE = 'link'; start(); return; }
+  if (t) { LINK = t; MODE = 'link'; localStorage.removeItem('hc_dara_t'); start(); return; }
   if (!TOKEN) { document.getElementById('loginScreen').classList.remove('hidden'); return; }
   start();
 })();
