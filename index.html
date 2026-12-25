@@ -60,7 +60,15 @@
       </div>
     </header>
 
-    <main class="max-w-5xl mx-auto px-4 mt-5">
+    <!-- تابات: المواعيد / شقق داره -->
+    <div class="max-w-5xl mx-auto px-4 pt-3">
+      <div class="bg-white rounded-xl p-1 flex gap-1 border border-slate-200 shadow-sm">
+        <button id="tabBook" onclick="showTab('book')" class="flex-1 py-2 rounded-lg text-sm font-bold tab-active">المواعيد والحسابات</button>
+        <button id="tabDara" onclick="showTab('dara')" class="flex-1 py-2 rounded-lg text-sm font-bold text-slate-600">شقق داره</button>
+      </div>
+    </div>
+
+    <main id="mainBookings" class="max-w-5xl mx-auto px-4 mt-5">
       <!-- التبويبات -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-2 rounded-2xl shadow-sm border border-slate-200 mb-5">
         <button onclick="switchTab('add')" id="tab-add" class="tab-active py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition">+ إضافة عميل</button>
@@ -271,6 +279,10 @@
       </section>
     </main>
 
+    <div id="mainDara" class="hidden">
+      <iframe id="daraFrame" title="سجل شقق داره" src="about:blank" class="w-full border-0" style="height:calc(100vh - 140px)"></iframe>
+    </div>
+
     <!-- نافذة تعديل حالة بعد التسجيل -->
     <div id="editModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4 overflow-y-auto">
       <div class="bg-white rounded-2xl p-5 w-full max-w-lg shadow-xl my-auto">
@@ -375,6 +387,22 @@
     let currentDayFullSlots = [];
     let selectedClientSlot = "";
 
+    function showTab(w){
+      const b=document.getElementById('mainBookings'), d=document.getElementById('mainDara');
+      const tb=document.getElementById('tabBook'), td=document.getElementById('tabDara');
+      if(!b||!d) return;
+      if(w==='dara'){
+        d.classList.remove('hidden'); b.classList.add('hidden');
+        tb.className='flex-1 py-2 rounded-lg text-sm font-bold text-slate-600';
+        td.className='flex-1 py-2 rounded-lg text-sm font-bold tab-active';
+        const f=document.getElementById('daraFrame');
+        if(f && f.getAttribute('src')==='about:blank') f.src='dara-contract.html';
+      } else {
+        d.classList.add('hidden'); b.classList.remove('hidden');
+        td.className='flex-1 py-2 rounded-lg text-sm font-bold text-slate-600';
+        tb.className='flex-1 py-2 rounded-lg text-sm font-bold tab-active';
+      }
+    }
     async function authCall(action,a,b){const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'auth',action,a,b})});return r.json();}
 async function openLock(){document.getElementById('lockScreen').classList.remove('hidden');try{const r=await authCall('status','','');SETUP_MODE=!r.setupDone;}catch(e){}
   document.getElementById('scInput').classList.toggle('hidden',!SETUP_MODE);document.getElementById('pin2Input').classList.toggle('hidden',!SETUP_MODE);
