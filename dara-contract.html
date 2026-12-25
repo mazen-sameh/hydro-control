@@ -184,7 +184,7 @@ let LINK = '';
 let MODE = '';
 let ROLE = '', NAME = '', RES = 'ok', EDIT_ID = null, LIMIT = 60;
 let S = { cfg:{price:475,techCost:225,total:1650,compound:'كمباوند داره'}, units:[], weeks:[], stats:{} };
-let TECHS = ['سامح محمود','سيد'];
+let TECHS = ['سامح','محمود','سيد'];
 
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => { const n = Number(v); return isFinite(n)?n:0; };
@@ -320,8 +320,9 @@ function showAdmin(){
   document.getElementById('adminLink').classList.remove('hidden');
   document.getElementById('hTitle').textContent = 'سجل شقق كمباوند داره';
   document.getElementById('hSub').textContent = 'بحث ومتابعة — ' + money(num(S.stats.units)) + ' شقة مسجلة';
-  TECHS = [...new Set(S.units.map(u=>u.tech).filter(Boolean))];
-  if (!TECHS.length) TECHS = ['سامح محمود','سيد'];
+  const fromRows = [...new Set(S.units.map(u=>u.tech).filter(Boolean))];
+  const base = ['سامح','محمود','سيد'];
+  TECHS = [...new Set(base.concat(fromRows))];
   renderStats(); renderWeeks(); renderAdmin(); loadLinks();
 }
 
