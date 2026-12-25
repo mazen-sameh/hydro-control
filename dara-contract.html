@@ -360,7 +360,7 @@ function renderLinks(){
       <input readonly value="${esc(l.url)}" dir="ltr" class="flex-1 min-w-[160px] text-[11px] border border-slate-200 rounded-lg px-2 py-1 bg-slate-50">
       <button onclick="copyLink('${esc(l.url)}')" class="text-[11px] font-bold bg-sky-50 text-sky-700 px-2 py-1 rounded-lg">نسخ</button>
       <a href="${esc(l.url)}" target="_blank" class="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded-lg">فتح</a>
-      <button onclick="revokeLink('${esc(l.tech)}')" class="text-[11px] font-bold bg-rose-50 text-rose-700 px-2 py-1 rounded-lg">إلغاء</button>
+      <button onclick="revokeLink('${esc(l.tech)}')" class="text-[11px] font-bold bg-rose-50 text-rose-700 px-2 py-1 rounded-lg">${PEND_REVOKE===l.tech?'متأكد؟':'إلغاء'}</button>
     </div>`).join('');
 }
 function copyLink(u){
@@ -382,8 +382,18 @@ async function issueLink(){
     m.textContent = 'الرابط جاهز لـ ' + tech; m.className='text-xs font-bold mt-2 text-emerald-600';
   } catch(e) { m.textContent='مشكلة اتصال'; m.className='text-xs font-bold mt-2 text-rose-600'; }
 }
-async function revokeLink(tech){
-  if (!confirm('تلغي رابط ' + tech + '؟ الرابط القديم هيقف على طول.')) return;
+let PEND_REVOKE = '';
+function revokeLink(tech){
+  const m = document.getElementById('linkMsg');
+  if (PEND_REVOKE !== tech) {
+    PEND_REVOKE = tech; renderLinks();
+    m.textContent = 'اضغط "متأكد؟" عشان تلغي رابط ' + tech; m.className = 'text-xs font-bold mt-2 text-rose-600';
+    setTimeout(function(){ if (PEND_REVOKE === tech) { PEND_REVOKE=''; renderLinks(); m.textContent=''; } }, 5000);
+    return;
+  }
+  PEND_REVOKE = ''; doRevoke(tech);
+}
+async function doRevoke(tech){
   const m = document.getElementById('linkMsg');
   try {
     const d = await api('daraRevokeLink', { tech, base: linksBase() });
@@ -557,9 +567,18 @@ async function saveEdit(){
   } catch(e) { alert('مشكلة اتصال'); }
 }
 
+let PEND_DELETE = 0;
 async function deleteEdit(){
   if (!EDIT_ID) return;
-  if (!confirm('تحذف الشقة دي من السجل؟')) return;
+  const btn = document.querySelector('#editModal button[onclick="deleteEdit()"]');
+  if (PEND_DELETE !== EDIT_ID) {
+    PEND_DELETE = EDIT_ID;
+    if (btn) btn.textContent = 'متأكد؟ احذف';
+    setTimeout(function(){ if (PEND_DELETE === EDIT_ID) { PEND_DELETE = 0; if (btn) btn.textContent = 'حذف'; } }, 5000);
+    return;
+  }
+  PEND_DELETE = 0;
+  if (btn) btn.textContent = 'حذف';
   try {
     const d = await api('daraDelete', { id: EDIT_ID });
     if (d.error) { alert(d.error); return; }
