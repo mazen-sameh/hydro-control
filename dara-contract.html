@@ -244,7 +244,8 @@ async function start(){
     const d = await api('daraGet');
     if (!d || d.error) { alert((d&&d.error)||'مشكلة'); return; }
     apply(d);
-    if (ROLE === 'admin') { MODE = 'admin'; showAdmin(); }
+    if (MODE === 'link') { showTech(); }
+    else if (ROLE === 'admin' || Array.isArray(d.weeks)) { MODE = 'admin'; showAdmin(); }
     else { MODE = 'link'; showTech(); }
   } catch(e) { console.error(e); }
 }
