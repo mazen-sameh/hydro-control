@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أمان الدار | سجل شقق كمباوند داره</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
+    .res-ok { background:#dcfce7; color:#166534; }
+    .res-leak { background:#fee2e2; color:#991b1b; }
+    .res-recheck { background:#fef3c7; color:#92400e; }
+    input, select, textarea { font-size: 16px; }
+  </style>
+</head>
+<body class="text-slate-800 pb-10">
+
+  <!-- تسجيل الدخول -->
+  <div id="loginScreen" class="hidden fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
+      <div class="w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
+      <h2 class="text-xl font-extrabold">سجل شقق داره</h2>
+      <p class="text-xs text-slate-500 mt-1 mb-4">الاسم وكلمة السر بتوع صفحة الفنيين</p>
+      <input id="lgName" placeholder="الاسم (مثال: سامح محمود)" class="w-full text-center border border-slate-300 rounded-xl px-4 py-2.5 mb-2 focus:outline-none focus:border-sky-500">
+      <input id="lgPass" type="password" placeholder="كلمة السر" autocomplete="current-password" class="w-full text-center tracking-widest border border-slate-300 rounded-xl px-4 py-2.5 mb-3 focus:outline-none focus:border-sky-500">
+      <button onclick="doLogin()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl">دخول</button>
+      <p id="lgErr" class="text-xs text-rose-600 mt-2 hidden"></p>
+    </div>
+  </div>
+
+  <header class="bg-gradient-to-l from-sky-800 to-cyan-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-base font-extrabold leading-tight truncate" id="hTitle">سجل شقق كمباوند داره</h1>
+        <p class="text-[11px] text-cyan-100" id="hSub">كشف الشقق</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="adminLink" href="index.html" class="hidden text-[11px] bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg font-bold">الإدارة</a>
+        <button onclick="logout()" class="text-[11px] bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg font-bold">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== وضع الفني ===== -->
+  <main id="techView" class="hidden max-w-lg mx-auto px-3 py-4 space-y-3">
+    <div class="bg-white rounded-2xl border border-slate-200 p-3 flex items-center justify-between">
+      <div class="text-xs font-bold text-slate-500">النهاردة</div>
+      <div class="text-sm font-extrabold"><span id="tToday">0</span> شقة</div>
+      <div class="text-xs font-bold text-slate-500">إجمالي</div>
+      <div class="text-sm font-extrabold"><span id="tTotal">0</span> شقة</div>
+    </div>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">رقم العمارة *</label>
+          <input id="tBuilding" list="tBList" inputmode="text" class="w-full border border-slate-300 rounded-xl px-3 py-3 text-base font-bold focus:outline-none focus:border-sky-500" placeholder="A1">
+          <datalist id="tBList"></datalist>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">رقم الشقة *</label>
+          <input id="tApt" inputmode="numeric" class="w-full border border-slate-300 rounded-xl px-3 py-3 text-base font-bold focus:outline-none focus:border-sky-500" placeholder="12">
+        </div>
+      </div>
+
+      <label class="text-[11px] font-bold text-slate-500 block mt-3">النتيجة *</label>
+      <div class="grid grid-cols-3 gap-2 mt-1">
+        <button type="button" data-res="ok" onclick="pickRes('ok')" class="resBtn border-2 border-slate-200 rounded-xl py-3 text-sm font-extrabold">سليم</button>
+        <button type="button" data-res="leak" onclick="pickRes('leak')" class="resBtn border-2 border-slate-200 rounded-xl py-3 text-sm font-extrabold">فيه تسريب</button>
+        <button type="button" data-res="recheck" onclick="pickRes('recheck')" class="resBtn border-2 border-slate-200 rounded-xl py-3 text-sm font-extrabold">محتاج متابعة</button>
+      </div>
+
+      <label class="text-[11px] font-bold text-slate-500 block mt-3">ملاحظات (اللي شفته)</label>
+      <textarea id="tNotes" rows="2" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-sky-500" placeholder="اختياري"></textarea>
+
+      <label class="text-[11px] font-bold text-slate-500 block mt-2">تليفون صاحب الشقة (لو معاك)</label>
+      <input id="tPhone" inputmode="numeric" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-sky-500" placeholder="01xxxxxxxxx">
+
+      <button id="tSave" onclick="techSave()" class="w-full mt-3 bg-sky-600 hover:bg-sky-700 text-white font-extrabold py-3.5 rounded-xl text-base">حفظ والتالى</button>
+      <p id="tMsg" class="text-center text-xs font-bold mt-2"></p>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 p-3">
+      <div class="text-xs font-bold text-slate-500 mb-2">آخر اللي سجلته النهاردة</div>
+      <div id="tRecent" class="divide-y divide-slate-100 text-sm"></div>
+    </section>
+  </main>
+
+  <!-- ===== وضع الإدارة ===== -->
+  <main id="adminView" class="hidden max-w-5xl mx-auto px-3 py-4 space-y-3">
+    <section id="stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></section>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <h2 class="font-extrabold text-slate-800 mb-1">تصدير أسبوع للكومباوند (Excel)</h2>
+      <p class="text-[11px] text-slate-500 mb-2">بيطلع ملف فيه العمارة والشقة والتاريخ والفني والنتيجة والملاحظات وتليفون المالك.</p>
+      <div class="flex gap-2 flex-wrap items-center">
+        <select id="weekSel" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm"></select>
+        <button onclick="exportWeek()" id="expBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-sm">تحميل Excel</button>
+      </div>
+      <p id="expMsg" class="text-xs font-bold mt-2"></p>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <h2 class="font-extrabold text-slate-800 mb-3">البحث عن شقة أو ساكن</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <input id="q" oninput="renderAdmin()" class="col-span-2 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-sky-500" placeholder="اسم، تليفون، عمارة، شقة، ملاحظة">
+        <select id="fRes" onchange="renderAdmin()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
+          <option value="">كل النتائج</option>
+          <option value="leak">فيه تسريب</option>
+          <option value="recheck">محتاج متابعة</option>
+          <option value="ok">سليم</option>
+        </select>
+        <select id="fStatus" onchange="renderAdmin()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm">
+          <option value="">كل الحالات</option>
+          <option value="open">مشاكل لسه مفتوحة</option>
+          <option value="fixed">مشاكل اتصلحت</option>
+        </select>
+      </div>
+      <div id="count" class="text-[11px] text-slate-500 mt-2"></div>
+      <div id="list" class="mt-2 divide-y divide-slate-100"></div>
+      <button id="moreBtn" onclick="showMore()" class="hidden w-full mt-2 text-xs font-bold text-sky-700 bg-sky-50 rounded-xl py-2">عرض المزيد</button>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200">
+      <button onclick="toggleBulk()" class="w-full text-right px-4 py-3 font-bold text-sm text-slate-700">لصق قائمة شقق مرة واحدة (عمارة, شقة, اسم, تليفون)</button>
+      <div id="bulkBox" class="hidden px-4 pb-4">
+        <textarea id="bulkText" rows="6" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:border-sky-500" placeholder="A1, 12, محمد أحمد, 01012345678&#10;A1, 13&#10;A2, 5"></textarea>
+        <button onclick="bulkAdd()" class="mt-2 bg-slate-800 text-white font-bold px-4 py-2 rounded-xl text-sm">إضافة القائمة</button>
+        <p id="bulkMsg" class="text-xs font-bold mt-2"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- تعديل شقة -->
+  <div id="editModal" class="hidden fixed inset-0 bg-slate-900/60 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-extrabold" id="editTitle">تعديل الشقة</h3>
+        <button onclick="closeEdit()" class="text-slate-400 text-2xl leading-none">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-[11px] font-bold text-slate-500">العمارة</label><input id="eBuilding" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">الشقة</label><input id="eApt" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">الاسم</label><input id="eName" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">التليفون</label><input id="ePhone" inputmode="numeric" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">التاريخ</label><input id="eDate" type="date" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="text-[11px] font-bold text-slate-500">الفني</label><select id="eTech" class="w-full border rounded-xl px-3 py-2 text-sm"></select></div>
+        <div class="col-span-2"><label class="text-[11px] font-bold text-slate-500">النتيجة</label>
+          <select id="eResult" onchange="syncEditProblem()" class="w-full border rounded-xl px-3 py-2 text-sm">
+            <option value="ok">سليم</option><option value="leak">فيه تسريب</option><option value="recheck">محتاج متابعة</option>
+          </select>
+        </div>
+        <div class="col-span-2"><label class="text-[11px] font-bold text-slate-500">وصف المشكلة</label><input id="eProblem" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
+        <div class="col-span-2" id="eStatusWrap"><label class="text-[11px] font-bold text-slate-500">حالة المشكلة عند الكومباوند</label>
+          <select id="ePstatus" class="w-full border rounded-xl px-3 py-2 text-sm">
+            <option value="reported">متبلغ</option><option value="fixing">بيتصلح</option><option value="fixed">اتصلح</option>
+          </select>
+        </div>
+        <div class="col-span-2"><label class="text-[11px] font-bold text-slate-500">ملاحظات</label><input id="eNotes" class="w-full border rounded-xl px-3 py-2 text-sm"></div>
+      </div>
+      <div class="flex gap-2 mt-4">
+        <button onclick="saveEdit()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl">حفظ</button>
+        <button onclick="deleteEdit()" class="px-4 bg-rose-50 text-rose-700 font-bold py-2.5 rounded-xl">حذف</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbzsJ7iQlSL2ppYn8eFD4deRLzIqzkCK-ycxiFJdXHVAjBB65yejVmLEyd7BBLcvB1Vz/exec";
+let TOKEN = localStorage.getItem('hc_admin_token') || localStorage.getItem('hc_tech_token') || '';
+let ROLE = '', NAME = '', RES = 'ok', EDIT_ID = null, LIMIT = 60;
+let S = { cfg:{price:475,techCost:225,total:1650,compound:'كمباوند داره'}, units:[], weeks:[], stats:{} };
+let TECHS = ['سامح محمود','سيد'];
+
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = Number(v); return isFinite(n)?n:0; };
+const money = v => num(v).toLocaleString('en-US');
+const todayStr = () => new Date().toLocaleDateString('en-CA', {timeZone:'Africa/Cairo'});
+const RES_LABEL = { ok:'سليم', leak:'فيه تسريب', recheck:'محتاج متابعة' };
+const PS_LABEL = { '':'', reported:'متبلغ', fixing:'بيتصلح', fixed:'اتصلح' };
+const resCls = r => r === 'leak' ? 'res-leak' : (r === 'recheck' ? 'res-recheck' : 'res-ok');
+
+async function authCall(action,a,b,c){
+  const r = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'auth',action,a,b,c})});
+  return r.json();
+}
+async function api(action,data){
+  const r = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'api',token:TOKEN,action,data:data||{}})});
+  const j = await r.json();
+  if (j && j.error === 'auth') { logout(); throw new Error('auth'); }
+  return j;
+}
+
+function logout(){
+  TOKEN=''; ROLE=''; NAME='';
+  localStorage.removeItem('hc_admin_token'); localStorage.removeItem('hc_tech_token');
+  document.getElementById('techView').classList.add('hidden');
+  document.getElementById('adminView').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+}
+
+async function doLogin(){
+  const err = document.getElementById('lgErr'); err.classList.add('hidden');
+  let r;
+  try { r = await authCall('login', document.getElementById('lgName').value.trim(), document.getElementById('lgPass').value); }
+  catch(e) { err.textContent='مفيش اتصال، جرّب تانى'; err.classList.remove('hidden'); return; }
+  if (!r || !r.token) { err.textContent = (r && r.error) || 'الاسم أو كلمة السر غلط'; err.classList.remove('hidden'); return; }
+  TOKEN = r.token; ROLE = r.role; NAME = r.name || '';
+  localStorage.setItem(ROLE === 'admin' ? 'hc_admin_token' : 'hc_tech_token', TOKEN);
+  document.getElementById('lgPass').value = '';
+  document.getElementById('loginScreen').classList.add('hidden');
+  start();
+}
+
+function apply(d){
+  if (!d || d.error) return;
+  if (d.cfg) S.cfg = d.cfg;
+  if (d.units) S.units = d.units;
+  if (d.weeks) S.weeks = d.weeks;
+  if (d.stats) S.stats = d.stats;
+  if (d.role) ROLE = d.role;
+  if (d.name) NAME = d.name;
+}
+
+async function start(){
+  try {
+    const d = await api('daraGet');
+    if (!d || d.error) { alert((d&&d.error)||'مشكلة'); return; }
+    apply(d);
+    if (ROLE === 'admin') showAdmin(); else showTech();
+  } catch(e) { console.error(e); }
+}
+
+function showTech(){
+  document.getElementById('techView').classList.remove('hidden');
+  document.getElementById('adminView').classList.add('hidden');
+  document.getElementById('hTitle').textContent = 'داره — تسجيل الشقق';
+  document.getElementById('hSub').textContent = NAME || 'فني';
+  document.getElementById('tToday').textContent = num(S.stats.today);
+  document.getElementById('tTotal').textContent = num(S.stats.units);
+  const bs = [...new Set(S.units.map(u=>u.building).filter(Boolean))].sort();
+  document.getElementById('tBList').innerHTML = bs.map(b=>`<option value="${esc(b)}">`).join('');
+  renderRecent();
+  pickRes('ok');
+  document.getElementById('tBuilding').focus();
+}
+
+function renderRecent(){
+  const today = todayStr();
+  const mine = S.units.filter(u=>u.date===today).slice(-15).reverse();
+  document.getElementById('tRecent').innerHTML = mine.map(u=>`
+    <div class="py-1.5 flex items-center gap-2">
+      <span class="font-extrabold text-sm">${esc(u.building)} / ${esc(u.apt)}</span>
+      <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${resCls(u.result)}">${esc(RES_LABEL[u.result]||u.result)}</span>
+      <span class="text-[11px] text-slate-400 truncate">${esc(u.notes||'')}</span>
+    </div>`).join('') || '<div class="text-slate-400 text-xs py-3">لسه مفيش تسجيل النهاردة</div>';
+}
+
+function pickRes(r){
+  RES = r;
+  document.querySelectorAll('.resBtn').forEach(b=>{
+    const on = b.dataset.res === r;
+    b.className = 'resBtn border-2 rounded-xl py-3 text-sm font-extrabold ' + (on ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-600');
+  });
+}
+
+async function techSave(){
+  const btn = document.getElementById('tSave'), msg = document.getElementById('tMsg');
+  const body = {
+    building: document.getElementById('tBuilding').value.trim(),
+    apt: document.getElementById('tApt').value.trim(),
+    result: RES,
+    notes: document.getElementById('tNotes').value.trim(),
+    phone: document.getElementById('tPhone').value.trim()
+  };
+  if (!body.building || !body.apt) { msg.textContent='العمارة ورقم الشقة مطلوبين'; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; return; }
+  btn.disabled = true; btn.textContent = 'بيحفظ...';
+  try {
+    const d = await api('daraAdd', body);
+    if (d.error) { msg.textContent = d.error; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; }
+    else {
+      apply(d);
+      document.getElementById('tToday').textContent = num(S.stats.today);
+      document.getElementById('tTotal').textContent = num(S.stats.units);
+      msg.textContent = 'تم حفظ ' + body.building + ' / ' + body.apt;
+      msg.className = 'text-center text-xs font-bold mt-2 text-emerald-600';
+      document.getElementById('tApt').value = '';
+      document.getElementById('tNotes').value = '';
+      document.getElementById('tPhone').value = '';
+      pickRes('ok');
+      document.getElementById('tApt').focus();
+      renderRecent();
+      setTimeout(()=>{ msg.textContent=''; }, 3000);
+    }
+  } catch(e) { msg.textContent='مشكلة اتصال'; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; }
+  btn.disabled = false; btn.textContent = 'حفظ والتالى';
+}
+
+function showAdmin(){
+  document.getElementById('adminView').classList.remove('hidden');
+  document.getElementById('techView').classList.add('hidden');
+  document.getElementById('adminLink').classList.remove('hidden');
+  document.getElementById('hTitle').textContent = 'سجل شقق كمباوند داره';
+  document.getElementById('hSub').textContent = 'بحث ومتابعة — ' + money(num(S.stats.units)) + ' شقة مسجلة';
+  TECHS = [...new Set(S.units.map(u=>u.tech).filter(Boolean))];
+  if (!TECHS.length) TECHS = ['سامح محمود','سيد'];
+  renderStats(); renderWeeks(); renderAdmin();
+}
+
+function addDays(d, n){
+  const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0,10);
+}
+function fmtShort(d){
+  if (!d) return '';
+  const p = d.split('-'); return p[2] + '/' + p[1];
+}
+function renderWeeks(){
+  const map = {};
+  S.units.forEach(u=>{ if (u.weekKey) map[u.weekKey] = (map[u.weekKey]||0) + 1; });
+  const keys = Object.keys(map).sort().reverse();
+  const sel = document.getElementById('weekSel');
+  if (!keys.length) { sel.innerHTML = '<option value="">مفيش أسابيع بعد</option>'; return; }
+  sel.innerHTML = keys.map(k=>{
+    const end = addDays(k, 6);
+    return `<option value="${k}">السبت ${fmtShort(k)} → الجمعة ${fmtShort(end)} — ${map[k]} شقة</option>`;
+  }).join('');
+}
+
+async function exportWeek(){
+  const k = document.getElementById('weekSel').value;
+  const msg = document.getElementById('expMsg'), btn = document.getElementById('expBtn');
+  if (!k) return;
+  btn.disabled = true; btn.textContent = 'بيجهز...';
+  msg.textContent = ''; msg.className = 'text-xs font-bold mt-2';
+  try {
+    const d = await api('daraExportWeek', { from: k, to: addDays(k, 6) });
+    if (d.error) { msg.textContent = d.error; msg.className='text-xs font-bold mt-2 text-rose-600'; }
+    else {
+      msg.innerHTML = 'الملف جاهز (' + d.count + ' شقة). لو التحميل ما بدأش: <a class="text-sky-700 underline" href="' + d.xlsx + '" target="_blank">اضغط هنا</a>';
+      msg.className = 'text-xs font-bold mt-2 text-emerald-700';
+      window.open(d.xlsx, '_blank');
+    }
+  } catch(e) { msg.textContent = 'مشكلة اتصال'; msg.className='text-xs font-bold mt-2 text-rose-600'; }
+  btn.disabled = false; btn.textContent = 'تحميل Excel';
+}
+
+function renderStats(){
+  const st = S.stats || {};
+  const cells = [
+    ['متسجل', num(st.units) + ' شقة'],
+    ['فاضل من ' + money(S.cfg.total), num(st.left) + ' شقة'],
+    ['عمارات', num(st.buildings)],
+    ['مشاكل مفتوحة', num(st.open)]
+  ];
+  document.getElementById('stats').innerHTML = cells.map(c =>
+    `<div class="bg-white rounded-2xl border border-slate-200 p-3 text-center">
+       <div class="text-[11px] text-slate-500 font-bold">${esc(c[0])}</div>
+       <div class="text-lg font-extrabold text-slate-800">${esc(c[1])}</div>
+     </div>`).join('');
+}
+
+function techOptions(sel){
+  return TECHS.map(t=>`<option value="${esc(t)}"${t===sel?' selected':''}>${esc(t)}</option>`).join('');
+}
+
+function waLink(phone){
+  let d = String(phone||'').replace(/\D/g,'');
+  if (d.startsWith('0')) d = '20' + d.slice(1);
+  return 'https://wa.me/' + d;
+}
+
+function filtered(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const fr = document.getElementById('fRes').value;
+  const fs = document.getElementById('fStatus').value;
+  return S.units.filter(u=>{
+    if (fr && u.result !== fr) return false;
+    if (fs === 'open' && !((u.result === 'leak' || u.result === 'recheck') && u.pstatus !== 'fixed')) return false;
+    if (fs === 'fixed' && u.pstatus !== 'fixed') return false;
+    if (!q) return true;
+    const hay = [u.building,u.apt,u.name,u.phone,u.problem,u.notes,u.tech].join(' ').toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }).sort((a,b)=> (b.date||'').localeCompare(a.date||'') || String(a.building).localeCompare(String(b.building)) || String(a.apt).localeCompare(String(b.apt)));
+}
+
+function renderAdmin(){
+  const rows = filtered();
+  document.getElementById('count').textContent = rows.length + ' شقة' + (rows.length > LIMIT ? ' — بيظهر أول ' + LIMIT : '');
+  document.getElementById('list').innerHTML = rows.slice(0, LIMIT).map(u=>{
+    const st = (u.result === 'leak' || u.result === 'recheck')
+      ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${u.pstatus==='fixed'?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}">${esc(PS_LABEL[u.pstatus]||'متبلغ')}</span>` : '';
+    const contact = u.phone ? `<a href="tel:${esc(u.phone)}" class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-1 rounded-lg" dir="ltr">${esc(u.phone)}</a>
+      <a href="${waLink(u.phone)}" target="_blank" class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded-lg">واتساب</a>` : '';
+    return `<div class="py-2.5 flex items-start gap-2">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="font-extrabold text-sm">${esc(u.building)} / ${esc(u.apt)}</span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${resCls(u.result)}">${esc(RES_LABEL[u.result]||u.result)}</span>
+          ${st}
+          <span class="text-[10px] text-slate-400">${esc(u.date||'')} ${u.tech?'· '+esc(u.tech):''}</span>
+        </div>
+        <div class="text-xs text-slate-600 mt-0.5">${esc(u.name||'')} ${u.notes?'— '+esc(u.notes):''}</div>
+        <div class="flex gap-1.5 mt-1 items-center flex-wrap">${contact}</div>
+      </div>
+      <button onclick="openEdit('${esc(u.id)}')" class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">تعديل</button>
+    </div>`;
+  }).join('') || '<div class="text-center text-slate-400 text-sm py-6">مفيش نتائج</div>';
+  document.getElementById('moreBtn').classList.toggle('hidden', rows.length <= LIMIT);
+}
+function showMore(){ LIMIT += 100; renderAdmin(); }
+function toggleBulk(){ document.getElementById('bulkBox').classList.toggle('hidden'); }
+
+async function bulkAdd(){
+  const text = document.getElementById('bulkText').value.trim();
+  const msg = document.getElementById('bulkMsg');
+  if (!text) return;
+  msg.textContent='بيضيف...'; msg.className='text-xs font-bold text-slate-500';
+  try {
+    const d = await api('daraAddMany', { text, date: todayStr() });
+    if (d.error) { msg.textContent=d.error; msg.className='text-xs font-bold text-rose-600'; return; }
+    apply(d); renderStats(); renderWeeks(); renderAdmin();
+    const b = d.bulk || {added:0,skipped:0};
+    msg.textContent = 'اتضاف ' + b.added + ' شقة، واتخطى ' + b.skipped + (b.dups && b.dups.length ? ' (مكرر: ' + b.dups.join(', ') + ')' : '');
+    msg.className = 'text-xs font-bold text-emerald-600';
+    document.getElementById('bulkText').value = '';
+  } catch(e) { msg.textContent='مشكلة اتصال'; msg.className='text-xs font-bold text-rose-600'; }
+}
+
+function openEdit(id){
+  const u = S.units.find(x=>x.id===id); if (!u) return;
+  EDIT_ID = id;
+  document.getElementById('editTitle').textContent = u.building + ' / ' + u.apt;
+  document.getElementById('eBuilding').value = u.building||'';
+  document.getElementById('eApt').value = u.apt||'';
+  document.getElementById('eName').value = u.name||'';
+  document.getElementById('ePhone').value = u.phone||'';
+  document.getElementById('eDate').value = u.date||'';
+  document.getElementById('eTech').innerHTML = techOptions(u.tech);
+  document.getElementById('eResult').value = u.result||'ok';
+  document.getElementById('eProblem').value = u.problem||'';
+  document.getElementById('eNotes').value = u.notes||'';
+  document.getElementById('ePstatus').value = u.pstatus||'reported';
+  syncEditProblem();
+  document.getElementById('editModal').classList.remove('hidden');
+}
+function syncEditProblem(){
+  const r = document.getElementById('eResult').value;
+  document.getElementById('eStatusWrap').classList.toggle('hidden', !(r === 'leak' || r === 'recheck'));
+}
+function closeEdit(){ document.getElementById('editModal').classList.add('hidden'); EDIT_ID=null; }
+
+async function saveEdit(){
+  if (!EDIT_ID) return;
+  const body = {
+    id: EDIT_ID,
+    building: document.getElementById('eBuilding').value.trim(),
+    apt: document.getElementById('eApt').value.trim(),
+    name: document.getElementById('eName').value.trim(),
+    phone: document.getElementById('ePhone').value.trim(),
+    date: document.getElementById('eDate').value,
+    tech: document.getElementById('eTech').value,
+    result: document.getElementById('eResult').value,
+    problem: document.getElementById('eProblem').value.trim(),
+    notes: document.getElementById('eNotes').value.trim()
+  };
+  const r = body.result;
+  if (r === 'leak' || r === 'recheck') body.pstatus = document.getElementById('ePstatus').value;
+  try {
+    const d = await api('daraUpdate', body);
+    if (d.error) { alert(d.error); return; }
+    apply(d); renderStats(); renderWeeks(); renderAdmin(); closeEdit();
+  } catch(e) { alert('مشكلة اتصال'); }
+}
+
+async function deleteEdit(){
+  if (!EDIT_ID) return;
+  if (!confirm('تحذف الشقة دي من السجل؟')) return;
+  try {
+    const d = await api('daraDelete', { id: EDIT_ID });
+    if (d.error) { alert(d.error); return; }
+    apply(d); renderStats(); renderWeeks(); renderAdmin(); closeEdit();
+  } catch(e) { alert('مشكلة اتصال'); }
+}
+
+(async function boot(){
+  if (!TOKEN) { document.getElementById('loginScreen').classList.remove('hidden'); return; }
+  start();
+})();
+</script>
+</body>
+</html>
