@@ -240,12 +240,29 @@ function apply(d){
 async function start(){
   try {
     const d = await api('daraGet');
-    if (!d || d.error) { alert((d&&d.error)||'مشكلة'); return; }
+    if (!d || d.error) { showFatal((d&&d.error)||'مشكلة اتصال'); return; }
     apply(d);
     if (MODE === 'link') { showTech(); }
     else if (ROLE === 'admin' || Array.isArray(d.weeks)) { MODE = 'admin'; showAdmin(); }
     else { MODE = 'link'; showTech(); }
   } catch(e) { console.error(e); }
+}
+
+function showFatal(msg){
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('techView').classList.add('hidden');
+  document.getElementById('adminView').classList.add('hidden');
+  document.getElementById('hTitle').textContent = 'سجل شقق داره';
+  document.getElementById('hSub').textContent = '';
+  let box = document.getElementById('fatalBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'fatalBox';
+    box.className = 'max-w-lg mx-auto mt-8 bg-white border border-rose-200 rounded-2xl p-6 text-center';
+    document.body.appendChild(box);
+  }
+  box.innerHTML = '<div class="text-3xl mb-2">🔒</div><div class="font-extrabold text-slate-800 mb-1">الرابط مش شغال</div>' +
+    '<div class="text-sm text-slate-600">' + esc(msg) + '</div>';
 }
 
 function showTech(){
