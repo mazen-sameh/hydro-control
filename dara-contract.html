@@ -92,6 +92,17 @@
     <section id="stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></section>
 
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <h2 class="font-extrabold text-slate-800 mb-1">روابط الفنيين (من غير كلمة سر)</h2>
+      <p class="text-[11px] text-slate-500 mb-2">كل فني بياخد رابطه، يفتحه مرة واحدة ويضيفه على الشاشة الرئيسية. الرابط بيسجّل باسمه لوحده.</p>
+      <div id="linksList" class="space-y-2"></div>
+      <div class="flex gap-2 mt-2 flex-wrap">
+        <select id="linkTech" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm"></select>
+        <button onclick="issueLink()" class="bg-slate-800 text-white font-bold px-4 py-2 rounded-xl text-sm">إصدار / تجديد رابط</button>
+      </div>
+      <p id="linkMsg" class="text-xs font-bold mt-2"></p>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
       <h2 class="font-extrabold text-slate-800 mb-1">تصدير أسبوع للكومباوند (Excel)</h2>
       <p class="text-[11px] text-slate-500 mb-2">بيطلع ملف فيه العمارة والشقة والتاريخ والفني والنتيجة والملاحظات وتليفون المالك.</p>
       <div class="flex gap-2 flex-wrap items-center">
@@ -169,6 +180,8 @@
 <script>
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbzsJ7iQlSL2ppYn8eFD4deRLzIqzkCK-ycxiFJdXHVAjBB65yejVmLEyd7BBLcvB1Vz/exec";
 let TOKEN = localStorage.getItem('hc_admin_token') || localStorage.getItem('hc_tech_token') || '';
+let LINK = '';
+let MODE = '';
 let ROLE = '', NAME = '', RES = 'ok', EDIT_ID = null, LIMIT = 60;
 let S = { cfg:{price:475,techCost:225,total:1650,compound:'كمباوند داره'}, units:[], weeks:[], stats:{} };
 let TECHS = ['سامح محمود','سيد'];
@@ -186,15 +199,18 @@ async function authCall(action,a,b,c){
   return r.json();
 }
 async function api(action,data){
-  const r = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({op:'api',token:TOKEN,action,data:data||{}})});
+  const body = MODE === 'link'
+    ? {op:'dara', token:LINK, action, data:data||{}}
+    : {op:'api', token:TOKEN, action, data:data||{}};
+  const r = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   const j = await r.json();
   if (j && j.error === 'auth') { logout(); throw new Error('auth'); }
   return j;
 }
 
 function logout(){
-  TOKEN=''; ROLE=''; NAME='';
-  localStorage.removeItem('hc_admin_token'); localStorage.removeItem('hc_tech_token');
+  TOKEN=''; ROLE=''; NAME=''; LINK=''; MODE='';
+  localStorage.removeItem('hc_admin_token'); localStorage.removeItem('hc_tech_token'); localStorage.removeItem('hc_dara_t');
   document.getElementById('techView').classList.add('hidden');
   document.getElementById('adminView').classList.add('hidden');
   document.getElementById('loginScreen').classList.remove('hidden');
@@ -228,7 +244,8 @@ async function start(){
     const d = await api('daraGet');
     if (!d || d.error) { alert((d&&d.error)||'مشكلة'); return; }
     apply(d);
-    if (ROLE === 'admin') showAdmin(); else showTech();
+    if (ROLE === 'admin') { MODE = 'admin'; showAdmin(); }
+    else { MODE = 'link'; showTech(); }
   } catch(e) { console.error(e); }
 }
 
@@ -305,7 +322,58 @@ function showAdmin(){
   document.getElementById('hSub').textContent = 'بحث ومتابعة — ' + money(num(S.stats.units)) + ' شقة مسجلة';
   TECHS = [...new Set(S.units.map(u=>u.tech).filter(Boolean))];
   if (!TECHS.length) TECHS = ['سامح محمود','سيد'];
-  renderStats(); renderWeeks(); renderAdmin();
+  renderStats(); renderWeeks(); renderAdmin(); loadLinks();
+}
+
+let LINKS = [];
+async function loadLinks(){
+  try {
+    const d = await api('daraLinks', { base: linksBase() });
+    if (d && d.links) { LINKS = d.links; renderLinks(); }
+  } catch(e) { console.error(e); }
+}
+function renderLinks(){
+  const box = document.getElementById('linksList');
+  const sel = document.getElementById('linkTech');
+  sel.innerHTML = TECHS.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  if (!LINKS.length) { box.innerHTML = '<div class="text-xs text-slate-400">لسه مفيش روابط. اختار الفني واضغط إصدار رابط.</div>'; return; }
+  box.innerHTML = LINKS.map(l=>`
+    <div class="flex items-center gap-2 flex-wrap border border-slate-200 rounded-xl p-2">
+      <span class="text-xs font-extrabold min-w-[70px]">${esc(l.tech)}</span>
+      <input readonly value="${esc(l.url)}" dir="ltr" class="flex-1 min-w-[160px] text-[11px] border border-slate-200 rounded-lg px-2 py-1 bg-slate-50">
+      <button onclick="copyLink('${esc(l.url)}')" class="text-[11px] font-bold bg-sky-50 text-sky-700 px-2 py-1 rounded-lg">نسخ</button>
+      <a href="${esc(l.url)}" target="_blank" class="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2 py-1 rounded-lg">فتح</a>
+      <button onclick="revokeLink('${esc(l.tech)}')" class="text-[11px] font-bold bg-rose-50 text-rose-700 px-2 py-1 rounded-lg">إلغاء</button>
+    </div>`).join('');
+}
+function copyLink(u){
+  navigator.clipboard?.writeText(u);
+  const m = document.getElementById('linkMsg');
+  m.textContent = 'اتنسخ الرابط'; m.className = 'text-xs font-bold mt-2 text-emerald-600';
+  setTimeout(()=>{ m.textContent=''; }, 2500);
+}
+async function issueLink(){
+  const tech = document.getElementById('linkTech').value;
+  const m = document.getElementById('linkMsg');
+  if (!tech) return;
+  if (LINKS.some(l=>l.tech===tech) && !confirm('الفني ' + tech + ' عنده رابط. الرابط القديم هيتلغى والجديد هو اللي هيشتغل. نكمل؟')) return;
+  try {
+    const d = await api('daraIssueLink', { tech, base: linksBase() });
+    if (d.error) { m.textContent = d.error; m.className='text-xs font-bold mt-2 text-rose-600'; return; }
+    apply(d);
+    if (d.links) { LINKS = d.links; renderLinks(); }
+    m.textContent = 'الرابط جاهز لـ ' + tech; m.className='text-xs font-bold mt-2 text-emerald-600';
+  } catch(e) { m.textContent='مشكلة اتصال'; m.className='text-xs font-bold mt-2 text-rose-600'; }
+}
+async function revokeLink(tech){
+  if (!confirm('تلغي رابط ' + tech + '؟ الرابط القديم هيقف على طول.')) return;
+  const m = document.getElementById('linkMsg');
+  try {
+    const d = await api('daraRevokeLink', { tech, base: linksBase() });
+    if (d.error) { m.textContent = d.error; m.className='text-xs font-bold mt-2 text-rose-600'; return; }
+    if (d.links) { LINKS = d.links; renderLinks(); }
+    m.textContent = 'اتلغى رابط ' + tech; m.className='text-xs font-bold mt-2 text-slate-600';
+  } catch(e) { m.textContent='مشكلة اتصال'; m.className='text-xs font-bold mt-2 text-rose-600'; }
 }
 
 function addDays(d, n){
@@ -484,7 +552,13 @@ async function deleteEdit(){
   } catch(e) { alert('مشكلة اتصال'); }
 }
 
+function linksBase(){ return location.origin + location.pathname + '?t='; }
+
 (async function boot(){
+  const t = new URLSearchParams(location.search).get('t');
+  if (t) { LINK = t; localStorage.setItem('hc_dara_t', t); }
+  else { LINK = localStorage.getItem('hc_dara_t') || ''; }
+  if (LINK) { MODE = 'link'; start(); return; }
   if (!TOKEN) { document.getElementById('loginScreen').classList.remove('hidden'); return; }
   start();
 })();
