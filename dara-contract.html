@@ -51,6 +51,11 @@
       <div class="text-sm font-extrabold"><span id="tTotal">0</span> شقة</div>
     </div>
 
+    <div id="qBar" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+      <div class="text-[11px] font-bold text-amber-800 leading-tight"><span id="qCount">0</span> تسجيل مستني نت — محفوظ على الموبايل</div>
+      <button type="button" onclick="flushQueue(true)" class="shrink-0 text-[11px] font-bold bg-amber-600 text-white px-3 py-1.5 rounded-lg">ابعت دلوقتي</button>
+    </div>
+
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
       <div class="grid grid-cols-2 gap-2">
         <div>
@@ -76,8 +81,28 @@
       <label class="text-[11px] font-bold text-slate-500 block mt-2">تليفون صاحب الشقة (لو معاك)</label>
       <input id="tPhone" inputmode="numeric" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-sky-500" placeholder="01xxxxxxxxx">
 
+      <label class="text-[11px] font-bold text-slate-500 block mt-3">صورة (اختياري)</label>
+      <div class="grid grid-cols-2 gap-2 mt-1">
+        <label class="text-center bg-slate-100 active:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs cursor-pointer">📷 صوّر<input type="file" accept="image/*" capture="environment" class="hidden" onchange="pickPhoto(this)"></label>
+        <label class="text-center bg-slate-100 active:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs cursor-pointer">🖼 من المعرض<input type="file" accept="image/*" class="hidden" onchange="pickPhoto(this)"></label>
+      </div>
+      <div id="tPhotoPrev" class="hidden mt-2 relative">
+        <img id="tPhotoImg" class="w-full max-h-40 object-cover rounded-xl border border-slate-200" alt="">
+        <button type="button" onclick="clearPhoto()" class="absolute top-1 left-1 bg-white/90 text-rose-700 text-[11px] font-bold px-2 py-1 rounded-lg">شيل الصورة</button>
+      </div>
+
       <button id="tSave" onclick="techSave()" class="w-full mt-3 bg-sky-600 hover:bg-sky-700 text-white font-extrabold py-3.5 rounded-xl text-base">حفظ والتالى</button>
+      <p class="text-center text-[10px] text-slate-400 mt-1">التاريخ والوقت بيتسجلوا لوحدهم</p>
       <p id="tMsg" class="text-center text-xs font-bold mt-2"></p>
+
+      <div id="dupBox" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3 mt-2">
+        <div class="text-xs font-extrabold text-amber-900 mb-1">الشقة دي مسجلة قبل كده</div>
+        <div id="dupList" class="text-[11px] text-amber-800 space-y-0.5 mb-2"></div>
+        <div class="flex gap-2">
+          <button type="button" onclick="saveAnyway()" class="flex-1 bg-amber-600 text-white font-bold py-2 rounded-xl text-xs">سجّل برضه</button>
+          <button type="button" onclick="closeDup()" class="px-3 bg-white border border-amber-300 text-amber-800 font-bold py-2 rounded-xl text-xs">إلغاء</button>
+        </div>
+      </div>
     </section>
 
     <section class="bg-white rounded-2xl border border-slate-200 p-3">
@@ -103,7 +128,7 @@
 
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
       <h2 class="font-extrabold text-slate-800 mb-1">تصدير أسبوع للكومباوند (Excel)</h2>
-      <p class="text-[11px] text-slate-500 mb-2">بيطلع ملف فيه العمارة والشقة والتاريخ والفني والنتيجة والملاحظات وتليفون المالك.</p>
+      <p class="text-[11px] text-slate-500 mb-2">بيطلع ملف فيه العمارة والشقة والتاريخ والوقت والفني والنتيجة والملاحظات وتليفون المالك.</p>
       <div class="flex gap-2 flex-wrap items-center">
         <select id="weekSel" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm"></select>
         <button onclick="exportWeek()" id="expBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-sm">تحميل Excel</button>
@@ -175,6 +200,18 @@
     </div>
   </div>
 
+  <!-- صورة الشقة -->
+  <div id="photoModal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-3" onclick="closePhoto()">
+    <div class="bg-white rounded-2xl p-2 max-w-lg w-full" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between px-1 pb-2">
+        <div id="photoTitle" class="text-xs font-bold text-slate-600"></div>
+        <button onclick="closePhoto()" class="text-slate-400 text-2xl leading-none">&times;</button>
+      </div>
+      <div id="photoLoading" class="text-center text-xs text-slate-500 py-6">بيجيب الصورة...</div>
+      <img id="photoImg" class="hidden w-full rounded-xl" alt="">
+    </div>
+  </div>
+
 <script>
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbzsJ7iQlSL2ppYn8eFD4deRLzIqzkCK-ycxiFJdXHVAjBB65yejVmLEyd7BBLcvB1Vz/exec";
 let TOKEN = localStorage.getItem('hc_admin_token') || localStorage.getItem('hc_tech_token') || '';
@@ -190,6 +227,40 @@ const money = v => num(v).toLocaleString('en-US');
 const todayStr = () => new Date().toLocaleDateString('en-CA', {timeZone:'Africa/Cairo'});
 const RES_LABEL = { ok:'سليم', leak:'فيه تسريب', recheck:'محتاج متابعة' };
 const PS_LABEL = { '':'', reported:'متبلغ', fixing:'بيتصلح', fixed:'اتصلح' };
+const QKEY = 'hc_dara_q', CKEY = 'hc_dara_cache', IDB_NAME = 'hc_dara', IDB_STORE = 'queue';
+let Q = [], PHOTO = '';
+function lsQueue(){ try { return JSON.parse(localStorage.getItem(QKEY) || '[]') || []; } catch (e) { return []; } }
+function idbOpen(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(IDB_NAME, 1);
+    r.onupgradeneeded = () => { try { r.result.createObjectStore(IDB_STORE); } catch(e){} };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idbGet(){
+  return new Promise(res => {
+    if (!window.indexedDB) { res(null); return; }
+    idbOpen().then(db => {
+      const t = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get('q');
+      t.onsuccess = () => res(t.result || null);
+      t.onerror = () => res(null);
+    }).catch(() => res(null));
+  });
+}
+function idbPut(v){
+  return new Promise(res => {
+    if (!window.indexedDB) { res(false); return; }
+    idbOpen().then(db => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(v, 'q');
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    }).catch(() => res(false));
+  });
+}
+let DUP = null;
+const hhmm = iso => { try { return new Date(iso).toLocaleTimeString('en-GB', { timeZone:'Africa/Cairo', hour:'2-digit', minute:'2-digit' }); } catch(e) { return ''; } };
 const resCls = r => r === 'leak' ? 'res-leak' : (r === 'recheck' ? 'res-recheck' : 'res-ok');
 
 async function authCall(action,a,b,c){
@@ -242,10 +313,23 @@ async function start(){
     const d = await api('daraGet');
     if (!d || d.error) { showFatal((d&&d.error)||'مشكلة اتصال'); return; }
     apply(d);
+    try { localStorage.setItem(CKEY, JSON.stringify({ name: NAME, role: ROLE, units: S.units, stats: S.stats, at: new Date().toISOString() })); } catch (e) {}
     if (MODE === 'link') { showTech(); }
     else if (ROLE === 'admin' || Array.isArray(d.weeks)) { MODE = 'admin'; showAdmin(); }
     else { MODE = 'link'; showTech(); }
-  } catch(e) { console.error(e); }
+  } catch(e) {
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch (x) { c = null; }
+    if (c && (MODE === 'link' || c.role !== 'admin')) {
+      MODE = 'link'; NAME = c.name || NAME; S.units = c.units || []; S.stats = c.stats || {};
+      showTech();
+      const m = document.getElementById('tMsg');
+      m.textContent = 'مفيش نت دلوقتي — الشاشة من آخر تحميل، وأي تسجيل هيتحفظ على الموبايل';
+      m.className = 'text-center text-xs font-bold mt-2 text-amber-600';
+      return;
+    }
+    showFatal('مفيش اتصال بالنت. افتح الصفحة لما يكون فيه نت.');
+  }
 }
 
 function showFatal(msg){
@@ -274,20 +358,152 @@ function showTech(){
   document.getElementById('tTotal').textContent = num(S.stats.units);
   const bs = [...new Set(S.units.map(u=>u.building).filter(Boolean))].sort();
   document.getElementById('tBList').innerHTML = bs.map(b=>`<option value="${esc(b)}">`).join('');
+  renderQueue();
   renderRecent();
   pickRes('ok');
   document.getElementById('tBuilding').focus();
+  if (Q.length) flushQueue();
 }
+
+// ---------- offline queue: entries the phone could not send ----------
+function saveQ(){
+  idbPut(Q).then(ok => {
+    if (ok) { try { localStorage.removeItem(QKEY); } catch(e){} return; }
+    try { localStorage.setItem(QKEY, JSON.stringify(Q)); }
+    catch (e) {
+      try { localStorage.setItem(QKEY, JSON.stringify(Q.map(x => Object.assign({}, x, { photo: '' })))); } catch (e2) {}
+    }
+  });
+  renderQueue();
+}
+function renderQueue(){
+  const bar = document.getElementById('qBar');
+  if (!bar) return;
+  document.getElementById('qCount').textContent = Q.length;
+  bar.classList.toggle('hidden', !Q.length);
+}
+function newClientId(){
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch(e){}
+  return 'q' + Date.now() + Math.random().toString(36).slice(2, 10);
+}
+function buildEntry(){
+  return {
+    clientId: newClientId(),
+    capturedAt: new Date().toISOString(),
+    building: document.getElementById('tBuilding').value.trim(),
+    apt: document.getElementById('tApt').value.trim(),
+    result: RES,
+    notes: document.getElementById('tNotes').value.trim(),
+    phone: document.getElementById('tPhone').value.trim(),
+    photo: PHOTO || ''
+  };
+}
+
+// ---------- photo: taken or picked on the phone, shrunk before it leaves ----------
+function pickPhoto(inp){
+  const f = inp.files && inp.files[0];
+  inp.value = '';
+  if (!f) return;
+  const msg = document.getElementById('tMsg');
+  msg.textContent = 'بيجهز الصورة...'; msg.className = 'text-center text-xs font-bold mt-2 text-slate-500';
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const max = 1000, sc = Math.min(1, max / Math.max(img.width || max, img.height || max));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round((img.width || max) * sc));
+        c.height = Math.max(1, Math.round((img.height || max) * sc));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        PHOTO = c.toDataURL('image/jpeg', 0.6);
+      } catch (e) { PHOTO = String(rd.result || ''); }
+      showPhoto();
+      msg.textContent = '';
+    };
+    img.onerror = () => { PHOTO = String(rd.result || ''); showPhoto(); msg.textContent = ''; };
+    img.src = String(rd.result || '');
+  };
+  rd.onerror = () => { msg.textContent = 'الصورة مش اتقريت'; msg.className = 'text-center text-xs font-bold mt-2 text-rose-600'; };
+  rd.readAsDataURL(f);
+}
+function showPhoto(){
+  document.getElementById('tPhotoImg').src = PHOTO || '';
+  document.getElementById('tPhotoPrev').classList.toggle('hidden', !PHOTO);
+}
+function clearPhoto(){ PHOTO = ''; showPhoto(); }
+function clearForm(){
+  document.getElementById('tApt').value = '';
+  document.getElementById('tNotes').value = '';
+  document.getElementById('tPhone').value = '';
+  clearPhoto();
+  pickRes('ok');
+  document.getElementById('tApt').focus();
+}
+function queueEntry(entry){
+  Q.push(entry); saveQ(); renderRecent();
+  const msg = document.getElementById('tMsg');
+  msg.textContent = 'مفيش نت — اتحفظ على الموبايل وهيبعت لوحده أول ما النت يرجع';
+  msg.className = 'text-center text-xs font-bold mt-2 text-amber-600';
+  clearForm();
+}
+async function flushQueue(manual){
+  if (!Q.length) return;
+  const msg = document.getElementById('tMsg');
+  if (navigator.onLine === false) {
+    if (manual) { msg.textContent = 'لسه مفيش نت'; msg.className = 'text-center text-xs font-bold mt-2 text-amber-600'; }
+    return;
+  }
+  if (manual) { msg.textContent = 'بيبعت...'; msg.className = 'text-center text-xs font-bold mt-2 text-slate-500'; }
+  let sent = 0, warn = [];
+  while (Q.length) {
+    const e = Q[0];
+    let d;
+    try { d = await api('daraAdd', Object.assign({ allowDup: true }, e)); }
+    catch (err) { break; }
+    if (!d || d.error) { break; }
+    if (d.dupWarn && d.dupWarn.length) warn.push(e.building + '/' + e.apt);
+    Q.shift(); sent++; saveQ(); apply(d);
+  }
+  if (sent) {
+    document.getElementById('tToday').textContent = num(S.stats.today);
+    document.getElementById('tTotal').textContent = num(S.stats.units);
+    renderRecent();
+    msg.textContent = 'اتبعت ' + sent + ' تسجيل' + (warn.length ? ' — خد بالك: ' + warn.join(', ') + ' كانت مسجلة قبل كده' : '');
+    msg.className = 'text-center text-xs font-bold mt-2 text-emerald-600';
+    setTimeout(()=>{ if (msg.textContent.indexOf('اتبعت') === 0) msg.textContent=''; }, 6000);
+  }
+}
+function showDup(list){
+  document.getElementById('dupList').innerHTML = (list || []).map(x=>
+    `<div>${esc(x.building)} / ${esc(x.apt)} — ${esc(x.date||'')}${x.time?' '+esc(x.time):''}${x.tech?' — '+esc(x.tech):''} — ${esc(RES_LABEL[x.result]||x.result)}</div>`
+  ).join('') || '<div>مسجلة قبل كده</div>';
+  document.getElementById('dupBox').classList.remove('hidden');
+  const msg = document.getElementById('tMsg');
+  msg.textContent = ''; msg.className = 'text-center text-xs font-bold mt-2';
+}
+function closeDup(){ DUP = null; document.getElementById('dupBox').classList.add('hidden'); }
+function saveAnyway(){ const e = DUP; closeDup(); if (e) sendEntry(e, true); }
 
 function renderRecent(){
   const today = todayStr();
   const mine = S.units.filter(u=>u.date===today).slice(-15).reverse();
-  document.getElementById('tRecent').innerHTML = mine.map(u=>`
+  const pend = Q.map(e=>`
+    <div class="py-1.5 flex items-center gap-2">
+      <span class="font-extrabold text-sm">${esc(e.building)} / ${esc(e.apt)}</span>
+      <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">مستني نت</span>
+      <span class="text-[10px] text-slate-400">${esc(hhmm(e.capturedAt))}</span>
+      ${e.photo?'<span class="text-[10px]">📷</span>':''}
+      <span class="text-[11px] text-slate-400 truncate">${esc(e.notes||'')}</span>
+    </div>`).join('');
+  const rows = mine.map(u=>`
     <div class="py-1.5 flex items-center gap-2">
       <span class="font-extrabold text-sm">${esc(u.building)} / ${esc(u.apt)}</span>
       <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${resCls(u.result)}">${esc(RES_LABEL[u.result]||u.result)}</span>
+      <span class="text-[10px] text-slate-400">${esc(u.time||'')}</span>
       <span class="text-[11px] text-slate-400 truncate">${esc(u.notes||'')}</span>
-    </div>`).join('') || '<div class="text-slate-400 text-xs py-3">لسه مفيش تسجيل النهاردة</div>';
+    </div>`).join('');
+  document.getElementById('tRecent').innerHTML = (pend + rows) || '<div class="text-slate-400 text-xs py-3">لسه مفيش تسجيل النهاردة</div>';
 }
 
 function pickRes(r){
@@ -298,36 +514,32 @@ function pickRes(r){
   });
 }
 
-async function techSave(){
+async function techSave(){ sendEntry(buildEntry(), false); }
+
+async function sendEntry(entry, allowDup){
   const btn = document.getElementById('tSave'), msg = document.getElementById('tMsg');
-  const body = {
-    building: document.getElementById('tBuilding').value.trim(),
-    apt: document.getElementById('tApt').value.trim(),
-    result: RES,
-    notes: document.getElementById('tNotes').value.trim(),
-    phone: document.getElementById('tPhone').value.trim()
-  };
-  if (!body.building || !body.apt) { msg.textContent='العمارة ورقم الشقة مطلوبين'; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; return; }
+  if (!entry.building || !entry.apt) { msg.textContent='العمارة ورقم الشقة مطلوبين'; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; return; }
+  if (!allowDup && navigator.onLine === false) { queueEntry(entry); return; }
   btn.disabled = true; btn.textContent = 'بيحفظ...';
   try {
-    const d = await api('daraAdd', body);
-    if (d.error) { msg.textContent = d.error; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; }
-    else {
-      apply(d);
-      document.getElementById('tToday').textContent = num(S.stats.today);
-      document.getElementById('tTotal').textContent = num(S.stats.units);
-      msg.textContent = 'تم حفظ ' + body.building + ' / ' + body.apt;
-      msg.className = 'text-center text-xs font-bold mt-2 text-emerald-600';
-      document.getElementById('tApt').value = '';
-      document.getElementById('tNotes').value = '';
-      document.getElementById('tPhone').value = '';
-      pickRes('ok');
-      document.getElementById('tApt').focus();
-      renderRecent();
-      setTimeout(()=>{ msg.textContent=''; }, 3000);
-    }
-  } catch(e) { msg.textContent='مشكلة اتصال'; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; }
-  btn.disabled = false; btn.textContent = 'حفظ والتالى';
+    const d = await api('daraAdd', allowDup ? Object.assign({ allowDup: true }, entry) : entry);
+    if (d && d.error === 'dup') { DUP = entry; showDup(d.dup || []); return; }
+    if (d && d.error) { msg.textContent = d.error; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; return; }
+    apply(d);
+    const u = (d && d.added) || {};
+    document.getElementById('tToday').textContent = num(S.stats.today);
+    document.getElementById('tTotal').textContent = num(S.stats.units);
+    msg.textContent = 'تم حفظ ' + entry.building + ' / ' + entry.apt + (u.time ? ' — الساعة ' + u.time : '') + (entry.photo ? (d.photoError ? ' — الصورة مش اتحفظت' : ' — بالصورة') : '');
+    msg.className = 'text-center text-xs font-bold mt-2 text-emerald-600';
+    clearForm();
+    renderRecent();
+    if (Q.length) flushQueue();
+    setTimeout(()=>{ if (msg.textContent.indexOf('تم حفظ') === 0) msg.textContent=''; }, 4000);
+  } catch(e) {
+    queueEntry(entry);
+  } finally {
+    btn.disabled = false; btn.textContent = 'حفظ والتالى';
+  }
 }
 
 function showAdmin(){
@@ -493,10 +705,10 @@ function renderAdmin(){
           <span class="font-extrabold text-sm">${esc(u.building)} / ${esc(u.apt)}</span>
           <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg ${resCls(u.result)}">${esc(RES_LABEL[u.result]||u.result)}</span>
           ${st}
-          <span class="text-[10px] text-slate-400">${esc(u.date||'')} ${u.tech?'· '+esc(u.tech):''}</span>
+          <span class="text-[10px] text-slate-400">${esc(u.date||'')}${u.time?' '+esc(u.time):''} ${u.tech?'· '+esc(u.tech):''}</span>
         </div>
         <div class="text-xs text-slate-600 mt-0.5">${esc(u.name||'')} ${u.notes?'— '+esc(u.notes):''}</div>
-        <div class="flex gap-1.5 mt-1 items-center flex-wrap">${contact}</div>
+        <div class="flex gap-1.5 mt-1 items-center flex-wrap">${contact}${u.photoId?`<button onclick="openPhoto('${esc(u.id)}')" class="text-[10px] font-bold bg-violet-50 text-violet-700 px-2 py-1 rounded-lg">صورة</button>`:''}</div>
       </div>
       <button onclick="openEdit('${esc(u.id)}')" class="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">تعديل</button>
     </div>`;
@@ -504,6 +716,26 @@ function renderAdmin(){
   document.getElementById('moreBtn').classList.toggle('hidden', rows.length <= LIMIT);
 }
 function showMore(){ LIMIT += 100; renderAdmin(); }
+
+async function openPhoto(id){
+  const u = S.units.find(x=>x.id===id) || {};
+  document.getElementById('photoTitle').textContent = (u.building||'') + (u.apt?' / '+u.apt:'') + (u.date?' — '+u.date+(u.time?' '+u.time:''):'');
+  document.getElementById('photoImg').classList.add('hidden');
+  document.getElementById('photoLoading').classList.remove('hidden');
+  document.getElementById('photoModal').classList.remove('hidden');
+  try {
+    const d = await api('daraPhoto', { id });
+    if (!d || d.error || !d.b64) { document.getElementById('photoLoading').textContent = (d && d.error) || 'الصورة مش موجودة'; return; }
+    const img = document.getElementById('photoImg');
+    img.src = 'data:' + (d.mime || 'image/jpeg') + ';base64,' + d.b64;
+    img.classList.remove('hidden');
+    document.getElementById('photoLoading').classList.add('hidden');
+  } catch (e) { document.getElementById('photoLoading').textContent = 'مشكلة اتصال'; }
+}
+function closePhoto(){
+  document.getElementById('photoModal').classList.add('hidden');
+  document.getElementById('photoImg').src = '';
+}
 function toggleBulk(){ document.getElementById('bulkBox').classList.toggle('hidden'); }
 
 async function bulkAdd(){
@@ -590,9 +822,15 @@ function linksBase(){ return location.origin + location.pathname + '?t='; }
 
 (async function boot(){
   const t = new URLSearchParams(location.search).get('t');
-  if (t) { LINK = t; MODE = 'link'; localStorage.removeItem('hc_dara_t'); start(); return; }
-  if (!TOKEN) { document.getElementById('loginScreen').classList.remove('hidden'); return; }
-  start();
+  const saved = await idbGet();
+  Q = (saved && saved.length) ? saved : lsQueue();
+  if (t) { LINK = t; MODE = 'link'; localStorage.removeItem('hc_dara_t'); start(); }
+  else if (!TOKEN) { document.getElementById('loginScreen').classList.remove('hidden'); }
+  else { start(); }
+  window.addEventListener('online', function(){ flushQueue(); });
+  window.addEventListener('offline', function(){ renderQueue(); });
+  setInterval(function(){ if (Q.length && navigator.onLine !== false) flushQueue(); }, 20000);
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function(){}); }
 })();
 </script>
 </body>
