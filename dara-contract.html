@@ -378,12 +378,19 @@ function newClientId(){
   try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch(e){}
   return 'q' + Date.now() + Math.random().toString(36).slice(2, 10);
 }
+// ٢٣ and 23 must be the same building, so Arabic-Indic digits become plain digits
+function normDigits(v){
+  return String(v == null ? '' : v)
+    .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x06F0))
+    .replace(/\s+/g, ' ').trim();
+}
 function buildEntry(){
   return {
     clientId: newClientId(),
     capturedAt: new Date().toISOString(),
-    building: document.getElementById('tBuilding').value.trim(),
-    apt: document.getElementById('tApt').value.trim(),
+    building: normDigits(document.getElementById('tBuilding').value),
+    apt: normDigits(document.getElementById('tApt').value),
     result: RES,
     notes: document.getElementById('tNotes').value.trim(),
     phone: document.getElementById('tPhone').value.trim(),
@@ -447,21 +454,25 @@ async function flushQueue(manual){
     return;
   }
   if (manual) { msg.textContent = 'بيبعت...'; msg.className = 'text-center text-xs font-bold mt-2 text-slate-500'; }
-  let sent = 0, warn = [];
+  let sent = 0, warn = [], dropped = [];
   while (Q.length) {
     const e = Q[0];
     let d;
-    try { d = await api('daraAdd', Object.assign({ allowDup: true }, e)); }
+    try { d = await api('daraAdd', Object.assign({ queued: true }, e)); }
     catch (err) { break; }
+    // the apartment is already in the sheet: never write it a second time from the queue
+    if (d && d.error === 'dup') { dropped.push(e.building + '/' + e.apt); Q.shift(); saveQ(); continue; }
     if (!d || d.error) { break; }
     if (d.dupWarn && d.dupWarn.length) warn.push(e.building + '/' + e.apt);
     Q.shift(); sent++; saveQ(); apply(d);
   }
-  if (sent) {
+  if (sent || dropped.length) {
     renderRecent();
-    msg.textContent = 'اتبعت ' + sent + ' تسجيل' + (warn.length ? ' — خد بالك: ' + warn.join(', ') + ' كانت مسجلة قبل كده' : '');
-    msg.className = 'text-center text-xs font-bold mt-2 text-emerald-600';
-    setTimeout(()=>{ if (msg.textContent.indexOf('اتبعت') === 0) msg.textContent=''; }, 6000);
+    msg.textContent = (sent ? 'اتبعت ' + sent + ' تسجيل' : '') +
+      (dropped.length ? (sent ? ' — ' : '') + dropped.join(', ') + ' كانت مسجلة قبل كده فمتسجلتش' : '') +
+      (warn.length ? ' — خد بالك: ' + warn.join(', ') + ' كانت مسجلة قبل كده' : '');
+    msg.className = 'text-center text-xs font-bold mt-2 ' + (dropped.length ? 'text-amber-600' : 'text-emerald-600');
+    setTimeout(()=>{ if (msg.textContent.indexOf('اتبعت') === 0 || msg.textContent.indexOf('كانت') > -1) msg.textContent=''; }, 8000);
   }
 }
 function showDup(list){
