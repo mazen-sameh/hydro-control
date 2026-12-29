@@ -44,12 +44,6 @@
 
   <!-- ===== وضع الفني ===== -->
   <main id="techView" class="hidden max-w-lg mx-auto px-3 py-4 space-y-3">
-    <div class="bg-white rounded-2xl border border-slate-200 p-3 flex items-center justify-between">
-      <div class="text-xs font-bold text-slate-500">النهاردة</div>
-      <div class="text-sm font-extrabold"><span id="tToday">0</span> شقة</div>
-      <div class="text-xs font-bold text-slate-500">إجمالي</div>
-      <div class="text-sm font-extrabold"><span id="tTotal">0</span> شقة</div>
-    </div>
 
     <div id="qBar" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2">
       <div class="text-[11px] font-bold text-amber-800 leading-tight"><span id="qCount">0</span> تسجيل مستني نت — محفوظ على الموبايل</div>
@@ -354,8 +348,6 @@ function showTech(){
   document.getElementById('adminView').classList.add('hidden');
   document.getElementById('hTitle').textContent = 'داره — تسجيل الشقق';
   document.getElementById('hSub').textContent = NAME || 'فني';
-  document.getElementById('tToday').textContent = num(S.stats.today);
-  document.getElementById('tTotal').textContent = num(S.stats.units);
   const bs = [...new Set(S.units.map(u=>u.building).filter(Boolean))].sort();
   document.getElementById('tBList').innerHTML = bs.map(b=>`<option value="${esc(b)}">`).join('');
   renderQueue();
@@ -466,8 +458,6 @@ async function flushQueue(manual){
     Q.shift(); sent++; saveQ(); apply(d);
   }
   if (sent) {
-    document.getElementById('tToday').textContent = num(S.stats.today);
-    document.getElementById('tTotal').textContent = num(S.stats.units);
     renderRecent();
     msg.textContent = 'اتبعت ' + sent + ' تسجيل' + (warn.length ? ' — خد بالك: ' + warn.join(', ') + ' كانت مسجلة قبل كده' : '');
     msg.className = 'text-center text-xs font-bold mt-2 text-emerald-600';
@@ -527,8 +517,6 @@ async function sendEntry(entry, allowDup){
     if (d && d.error) { msg.textContent = d.error; msg.className='text-center text-xs font-bold mt-2 text-rose-600'; return; }
     apply(d);
     const u = (d && d.added) || {};
-    document.getElementById('tToday').textContent = num(S.stats.today);
-    document.getElementById('tTotal').textContent = num(S.stats.units);
     msg.textContent = 'تم حفظ ' + entry.building + ' / ' + entry.apt + (u.time ? ' — الساعة ' + u.time : '');
     msg.className = 'text-center text-xs font-bold mt-2 text-emerald-600';
     clearForm();
